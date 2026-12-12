@@ -1,0 +1,5098 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#07111f">
+
+    <title>AI Accident Detection System</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <style>
+        :root {
+            --bg: #050a12;
+            --bg-secondary: #08111d;
+            --surface: rgba(11, 23, 39, 0.78);
+            --surface-solid: #0b1727;
+            --surface-light: rgba(17, 34, 55, 0.85);
+            --border: rgba(120, 180, 255, 0.13);
+            --border-strong: rgba(60, 190, 255, 0.28);
+            --text: #eef7ff;
+            --muted: #7f93aa;
+            --muted-light: #a9bacd;
+            --cyan: #27d9ff;
+            --blue: #4285ff;
+            --blue-dark: #1d5fff;
+            --green: #26e6a2;
+            --yellow: #ffc857;
+            --orange: #ff8b4d;
+            --red: #ff4f6d;
+            --purple: #a779ff;
+            --shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+            --radius: 18px;
+            --sidebar: 260px;
+            --transition: 0.25s ease;
+        }
+
+        body.light {
+            --bg: #eef5fb;
+            --bg-secondary: #f6faff;
+            --surface: rgba(255,255,255,0.82);
+            --surface-solid: #ffffff;
+            --surface-light: #f4f8fc;
+            --border: rgba(18, 69, 111, 0.10);
+            --border-strong: rgba(20, 135, 190, 0.25);
+            --text: #102238;
+            --muted: #71839a;
+            --muted-light: #53677d;
+            --shadow: 0 20px 50px rgba(36, 75, 112, 0.10);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            min-height: 100vh;
+            background:
+                    radial-gradient(circle at 8% 5%, rgba(39,217,255,0.09), transparent 26%),
+                    radial-gradient(circle at 88% 12%, rgba(66,133,255,0.09), transparent 25%),
+                    radial-gradient(circle at 55% 90%, rgba(167,121,255,0.06), transparent 28%),
+                    var(--bg);
+            color: var(--text);
+            font-family: "Inter", sans-serif;
+            overflow-x: hidden;
+            transition: background var(--transition), color var(--transition);
+        }
+
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            opacity: 0.16;
+            background-image:
+                    linear-gradient(rgba(80,160,220,0.035) 1px, transparent 1px),
+                    linear-gradient(90deg, rgba(80,160,220,0.035) 1px, transparent 1px);
+            background-size: 42px 42px;
+            mask-image: linear-gradient(to bottom, black, transparent 85%);
+            z-index: -1;
+        }
+
+        a {
+            color: inherit;
+            text-decoration: none;
+        }
+
+        button,
+        input,
+        select {
+            font: inherit;
+        }
+
+        button {
+            cursor: pointer;
+        }
+
+        ::-webkit-scrollbar {
+            width: 7px;
+            height: 7px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(100,160,210,0.22);
+            border-radius: 20px;
+        }
+
+        .loader {
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            background: #050a12;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: opacity 0.5s ease, visibility 0.5s ease;
+        }
+
+        .loader.hidden {
+            opacity: 0;
+            visibility: hidden;
+        }
+
+        .loader-inner {
+            width: 260px;
+            text-align: center;
+        }
+
+        .loader-logo {
+            width: 70px;
+            height: 70px;
+            margin: 0 auto 20px;
+            border-radius: 22px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 31px;
+            background: linear-gradient(135deg, var(--blue), var(--cyan));
+            box-shadow: 0 0 50px rgba(39,217,255,0.28);
+            animation: loaderPulse 1.5s infinite;
+        }
+
+        .loader-title {
+            font-family: "Space Grotesk", sans-serif;
+            font-size: 20px;
+            font-weight: 700;
+            margin-bottom: 15px;
+        }
+
+        .loader-line {
+            height: 3px;
+            overflow: hidden;
+            background: #172537;
+            border-radius: 20px;
+        }
+
+        .loader-line span {
+            display: block;
+            width: 45%;
+            height: 100%;
+            background: linear-gradient(90deg, var(--cyan), var(--blue));
+            border-radius: inherit;
+            animation: loaderMove 1.2s infinite;
+        }
+
+        @keyframes loaderPulse {
+            50% {
+                transform: scale(1.07);
+            }
+        }
+
+        @keyframes loaderMove {
+            from {
+                transform: translateX(-120%);
+            }
+            to {
+                transform: translateX(330%);
+            }
+        }
+
+        .sidebar {
+            position: fixed;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: var(--sidebar);
+            z-index: 1000;
+            padding: 20px 15px;
+            border-right: 1px solid var(--border);
+            background: rgba(5, 12, 22, 0.92);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            transition: transform 0.3s ease;
+        }
+
+        body.light .sidebar {
+            background: rgba(248,252,255,0.92);
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 6px 9px 24px;
+        }
+
+        .brand-logo {
+            width: 43px;
+            height: 43px;
+            border-radius: 13px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 20px;
+            background: linear-gradient(135deg, var(--blue), var(--cyan));
+            box-shadow: 0 10px 30px rgba(39,217,255,0.20);
+        }
+
+        .brand h1 {
+            font-family: "Space Grotesk", sans-serif;
+            font-size: 15px;
+            line-height: 1.2;
+        }
+
+        .brand p {
+            color: var(--muted);
+            font-size: 9px;
+            margin-top: 3px;
+            letter-spacing: 0.3px;
+        }
+
+        .nav-label {
+            padding: 15px 12px 8px;
+            color: #53677f;
+            font-size: 9px;
+            font-weight: 700;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+        }
+
+        .nav-link {
+            position: relative;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 11px 12px;
+            margin: 3px 0;
+            border-radius: 11px;
+            color: var(--muted);
+            font-size: 12px;
+            transition: all var(--transition);
+        }
+
+        .nav-link i {
+            width: 19px;
+            font-size: 15px;
+        }
+
+        .nav-link:hover {
+            color: var(--text);
+            background: rgba(39,217,255,0.055);
+        }
+
+        .nav-link.active {
+            color: white;
+            background: linear-gradient(90deg, rgba(39,217,255,0.14), rgba(66,133,255,0.06));
+            box-shadow: inset 2px 0 0 var(--cyan);
+        }
+
+        .sidebar-bottom {
+            position: absolute;
+            left: 15px;
+            right: 15px;
+            bottom: 17px;
+        }
+
+        .system-mini {
+            padding: 13px;
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            background: rgba(255,255,255,0.025);
+        }
+
+        .system-mini-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 11px;
+        }
+
+        .system-mini-title {
+            font-size: 10px;
+            color: var(--muted-light);
+        }
+
+        .online {
+            color: var(--green);
+        }
+
+        .status-dot {
+            display: inline-block;
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: currentColor;
+            margin-right: 5px;
+            box-shadow: 0 0 11px currentColor;
+        }
+
+        .mini-row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 9px;
+            color: var(--muted);
+            margin-top: 7px;
+        }
+
+        .mobile-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 900;
+            background: rgba(0,0,0,0.55);
+            display: none;
+        }
+
+        .main {
+            margin-left: var(--sidebar);
+            min-height: 100vh;
+        }
+
+        .topbar {
+            position: sticky;
+            top: 0;
+            z-index: 800;
+            height: 70px;
+            padding: 0 28px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid var(--border);
+            background: rgba(5,10,18,0.70);
+            backdrop-filter: blur(22px);
+            -webkit-backdrop-filter: blur(22px);
+        }
+
+        body.light .topbar {
+            background: rgba(245,250,255,0.78);
+        }
+
+        .top-left {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .mobile-menu {
+            display: none;
+            width: 37px;
+            height: 37px;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            background: var(--surface);
+            color: var(--text);
+        }
+
+        .breadcrumb {
+            color: var(--muted);
+            font-size: 11px;
+        }
+
+        .breadcrumb strong {
+            color: var(--text);
+        }
+
+        .top-right {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+        }
+
+        .search-box {
+            position: relative;
+        }
+
+        .search-box i {
+            position: absolute;
+            left: 11px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .search-box input {
+            width: 190px;
+            height: 36px;
+            padding: 0 12px 0 34px;
+            color: var(--text);
+            outline: none;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            background: rgba(255,255,255,0.035);
+            font-size: 10px;
+            transition: width var(--transition), border var(--transition);
+        }
+
+        .search-box input:focus {
+            width: 250px;
+            border-color: var(--border-strong);
+        }
+
+        .icon-button {
+            width: 36px;
+            height: 36px;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--muted-light);
+            background: rgba(255,255,255,0.035);
+            position: relative;
+            transition: all var(--transition);
+        }
+
+        .icon-button:hover {
+            color: var(--cyan);
+            border-color: var(--border-strong);
+            transform: translateY(-1px);
+        }
+
+        .notification-dot {
+            position: absolute;
+            right: 7px;
+            top: 6px;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--red);
+            box-shadow: 0 0 8px var(--red);
+        }
+
+        .profile {
+            position: relative;
+        }
+
+        .profile-button {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            height: 38px;
+            padding: 4px 8px 4px 5px;
+            border: 1px solid var(--border);
+            border-radius: 11px;
+            color: var(--text);
+            background: rgba(255,255,255,0.035);
+        }
+
+        .avatar {
+            width: 28px;
+            height: 28px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 10px;
+            font-weight: 700;
+            background: linear-gradient(135deg, #5d7cff, #27d9ff);
+        }
+
+        .profile-name {
+            font-size: 10px;
+            text-align: left;
+        }
+
+        .profile-name span {
+            display: block;
+            color: var(--muted);
+            font-size: 8px;
+            margin-top: 2px;
+        }
+
+        .dropdown {
+            position: absolute;
+            top: calc(100% + 8px);
+            right: 0;
+            min-width: 190px;
+            padding: 7px;
+            border: 1px solid var(--border);
+            border-radius: 13px;
+            background: rgba(10,20,33,0.96);
+            backdrop-filter: blur(22px);
+            box-shadow: var(--shadow);
+            opacity: 0;
+            visibility: hidden;
+            transform: translateY(-6px);
+            transition: all var(--transition);
+        }
+
+        body.light .dropdown {
+            background: rgba(255,255,255,0.97);
+        }
+
+        .dropdown.show {
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(0);
+        }
+
+        .dropdown-item {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            padding: 10px;
+            border-radius: 9px;
+            color: var(--muted-light);
+            font-size: 10px;
+        }
+
+        .dropdown-item:hover {
+            color: var(--text);
+            background: rgba(39,217,255,0.06);
+        }
+
+        .notification-panel {
+            right: 0;
+            width: 310px;
+        }
+
+        .notification-header {
+            padding: 10px 11px;
+            display: flex;
+            justify-content: space-between;
+            border-bottom: 1px solid var(--border);
+            font-size: 11px;
+        }
+
+        .notification-header span {
+            color: var(--cyan);
+            font-size: 9px;
+        }
+
+        .notification-item {
+            display: flex;
+            gap: 9px;
+            padding: 11px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .notification-icon {
+            width: 28px;
+            height: 28px;
+            flex: 0 0 28px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+            background: rgba(255,79,109,0.10);
+            color: var(--red);
+        }
+
+        .notification-item p {
+            font-size: 9px;
+            color: var(--muted-light);
+            line-height: 1.5;
+        }
+
+        .notification-item small {
+            display: block;
+            color: var(--muted);
+            margin-top: 3px;
+        }
+
+        .content {
+            padding: 30px;
+            max-width: 1800px;
+            margin: auto;
+        }
+
+        .hero {
+            position: relative;
+            min-height: 330px;
+            display: grid;
+            grid-template-columns: 1.1fr 0.9fr;
+            gap: 25px;
+            align-items: center;
+            padding: 40px;
+            margin-bottom: 22px;
+            overflow: hidden;
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            background:
+                    radial-gradient(circle at 75% 45%, rgba(39,217,255,0.13), transparent 25%),
+                    radial-gradient(circle at 90% 20%, rgba(66,133,255,0.13), transparent 24%),
+                    linear-gradient(135deg, rgba(14,30,49,0.94), rgba(7,17,30,0.88));
+            box-shadow: var(--shadow);
+        }
+
+        .hero::before {
+            content: "";
+            position: absolute;
+            width: 500px;
+            height: 500px;
+            right: -220px;
+            top: -260px;
+            border: 1px solid rgba(39,217,255,0.13);
+            border-radius: 50%;
+            box-shadow:
+                    0 0 0 60px rgba(39,217,255,0.025),
+                    0 0 0 120px rgba(39,217,255,0.018);
+        }
+
+        .hero::after {
+            content: "";
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+            opacity: 0.5;
+        }
+
+        .eyebrow {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 6px 10px;
+            border: 1px solid rgba(39,217,255,0.20);
+            border-radius: 30px;
+            color: var(--cyan);
+            background: rgba(39,217,255,0.06);
+            font-size: 9px;
+            font-weight: 700;
+            letter-spacing: 1.1px;
+            text-transform: uppercase;
+            margin-bottom: 17px;
+        }
+
+        .eyebrow i {
+            font-size: 8px;
+        }
+
+        .hero h2 {
+            max-width: 690px;
+            font-family: "Space Grotesk", sans-serif;
+            font-size: clamp(34px, 4vw, 58px);
+            line-height: 1.02;
+            letter-spacing: -2px;
+        }
+
+        .hero h2 span {
+            background: linear-gradient(90deg, #fff, var(--cyan), #83aaff);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        .hero-description {
+            max-width: 620px;
+            color: var(--muted);
+            font-size: 12px;
+            line-height: 1.8;
+            margin: 17px 0 23px;
+        }
+
+        .hero-actions {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            min-height: 40px;
+            padding: 0 16px;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            color: var(--text);
+            background: rgba(255,255,255,0.035);
+            font-size: 10px;
+            font-weight: 600;
+            transition: all var(--transition);
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            border-color: var(--border-strong);
+        }
+
+        .btn-primary {
+            color: white;
+            border: none;
+            background: linear-gradient(100deg, var(--blue), var(--cyan));
+            box-shadow: 0 10px 28px rgba(39,217,255,0.17);
+        }
+
+        .btn-primary:hover {
+            box-shadow: 0 15px 35px rgba(39,217,255,0.26);
+        }
+
+        .btn-danger {
+            color: white;
+            background: linear-gradient(100deg, #ff405d, #ff6e4f);
+            border: none;
+        }
+
+        .hero-visual {
+            min-height: 250px;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .radar {
+            width: 260px;
+            height: 260px;
+            position: relative;
+            border: 1px solid rgba(39,217,255,0.25);
+            border-radius: 50%;
+            background:
+                    radial-gradient(circle, rgba(39,217,255,0.05), transparent 65%);
+            box-shadow:
+                    0 0 50px rgba(39,217,255,0.08),
+                    inset 0 0 50px rgba(39,217,255,0.05);
+        }
+
+        .radar::before,
+        .radar::after {
+            content: "";
+            position: absolute;
+            inset: 16%;
+            border: 1px solid rgba(39,217,255,0.16);
+            border-radius: 50%;
+        }
+
+        .radar::after {
+            inset: 33%;
+        }
+
+        .radar-line {
+            position: absolute;
+            width: 50%;
+            height: 1px;
+            left: 50%;
+            top: 50%;
+            transform-origin: left center;
+            background: linear-gradient(90deg, var(--cyan), transparent);
+            animation: radarSpin 4s linear infinite;
+        }
+
+        @keyframes radarSpin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .road {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: 110px;
+            height: 210px;
+            transform: translate(-50%, -50%) rotate(35deg);
+            border-left: 18px solid rgba(130,150,175,0.13);
+            border-right: 18px solid rgba(130,150,175,0.13);
+        }
+
+        .road::after {
+            content: "";
+            position: absolute;
+            left: 50%;
+            top: 0;
+            width: 2px;
+            height: 100%;
+            transform: translateX(-50%);
+            background: repeating-linear-gradient(
+                    to bottom,
+                    rgba(255,255,255,0.55) 0 16px,
+                    transparent 16px 31px
+            );
+        }
+
+        .vehicle {
+            position: absolute;
+            left: 50%;
+            top: 52%;
+            transform: translate(-50%, -50%) rotate(35deg);
+            width: 31px;
+            height: 56px;
+            border-radius: 8px;
+            background: linear-gradient(180deg, #5ff0ff, #2978ff);
+            box-shadow: 0 0 25px rgba(39,217,255,0.65);
+            z-index: 3;
+        }
+
+        .vehicle::before {
+            content: "";
+            position: absolute;
+            width: 17px;
+            height: 22px;
+            left: 7px;
+            top: 6px;
+            border-radius: 5px;
+            background: rgba(5,15,25,0.55);
+        }
+
+        .sensor-node {
+            position: absolute;
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: var(--cyan);
+            box-shadow: 0 0 15px var(--cyan);
+            animation: nodePulse 1.8s infinite;
+        }
+
+        .node-1 {
+            top: 25%;
+            left: 23%;
+        }
+
+        .node-2 {
+            top: 25%;
+            right: 20%;
+            animation-delay: 0.5s;
+        }
+
+        .node-3 {
+            bottom: 24%;
+            left: 22%;
+            animation-delay: 0.9s;
+        }
+
+        .node-4 {
+            bottom: 19%;
+            right: 24%;
+            animation-delay: 1.2s;
+        }
+
+        @keyframes nodePulse {
+            50% {
+                transform: scale(1.8);
+                opacity: 0.45;
+            }
+        }
+
+        .ai-badge {
+            position: absolute;
+            right: 5%;
+            bottom: 13%;
+            padding: 9px 12px;
+            border: 1px solid rgba(167,121,255,0.25);
+            border-radius: 10px;
+            color: #d6c7ff;
+            background: rgba(167,121,255,0.08);
+            font-size: 9px;
+            backdrop-filter: blur(10px);
+        }
+
+        .section-title {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 15px;
+        }
+
+        .section-title-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .section-title h3 {
+            font-family: "Space Grotesk", sans-serif;
+            font-size: 15px;
+        }
+
+        .section-title p {
+            color: var(--muted);
+            font-size: 9px;
+            margin-top: 3px;
+        }
+
+        .section-tag {
+            padding: 5px 8px;
+            border-radius: 6px;
+            color: var(--muted);
+            background: rgba(255,255,255,0.035);
+            font-size: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.7px;
+        }
+
+        .section-icon {
+            width: 32px;
+            height: 32px;
+            border-radius: 9px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--cyan);
+            background: rgba(39,217,255,0.07);
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+            margin-bottom: 22px;
+        }
+
+        .card {
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            background:
+                    linear-gradient(145deg, rgba(255,255,255,0.035), rgba(255,255,255,0.012)),
+                    var(--surface);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            box-shadow: var(--shadow);
+        }
+
+        .stat-card {
+            position: relative;
+            min-height: 155px;
+            padding: 19px;
+            overflow: hidden;
+            transition: transform var(--transition), border var(--transition), box-shadow var(--transition);
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+            border-color: var(--border-strong);
+            box-shadow: 0 24px 60px rgba(0,0,0,0.40);
+        }
+
+        .stat-glow {
+            position: absolute;
+            width: 120px;
+            height: 120px;
+            right: -50px;
+            top: -55px;
+            border-radius: 50%;
+            opacity: 0.12;
+            filter: blur(5px);
+        }
+
+        .glow-blue {
+            background: var(--blue);
+        }
+
+        .glow-red {
+            background: var(--red);
+        }
+
+        .glow-yellow {
+            background: var(--yellow);
+        }
+
+        .glow-green {
+            background: var(--green);
+        }
+
+        .stat-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+        }
+
+        .stat-label {
+            color: var(--muted);
+            font-size: 9px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+        }
+
+        .stat-icon {
+            width: 35px;
+            height: 35px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 15px;
+            background: rgba(255,255,255,0.045);
+        }
+
+        .stat-value {
+            font-family: "Space Grotesk", sans-serif;
+            font-size: 30px;
+            font-weight: 700;
+            margin-top: 18px;
+        }
+
+        .stat-footer {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            color: var(--muted);
+            font-size: 9px;
+            margin-top: 8px;
+        }
+
+        .positive {
+            color: var(--green);
+        }
+
+        .negative {
+            color: var(--red);
+        }
+
+        .content-grid {
+            display: grid;
+            grid-template-columns: 1.4fr 0.85fr;
+            gap: 18px;
+            margin-bottom: 18px;
+        }
+
+        .panel {
+            padding: 20px;
+        }
+
+        .monitor-grid {
+            display: grid;
+            grid-template-columns: 0.75fr 1.25fr;
+            gap: 16px;
+        }
+
+        .vehicle-panel {
+            min-height: 360px;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            border: 1px solid var(--border);
+            border-radius: 15px;
+            background:
+                    radial-gradient(circle, rgba(39,217,255,0.07), transparent 50%),
+                    rgba(255,255,255,0.018);
+        }
+
+        .vehicle-panel::before {
+            content: "";
+            position: absolute;
+            inset: 20px;
+            border: 1px dashed rgba(39,217,255,0.12);
+            border-radius: 50%;
+            animation: orbit 8s linear infinite;
+        }
+
+        @keyframes orbit {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .vehicle-large {
+            position: relative;
+            width: 65px;
+            height: 115px;
+            border-radius: 16px;
+            background: linear-gradient(180deg, #54ecff, #2b69ff);
+            box-shadow:
+                    0 0 30px rgba(39,217,255,0.38),
+                    inset 0 0 20px rgba(255,255,255,0.18);
+            z-index: 2;
+        }
+
+        .vehicle-large::before {
+            content: "";
+            position: absolute;
+            width: 39px;
+            height: 42px;
+            left: 13px;
+            top: 12px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, rgba(3,20,35,0.85), rgba(40,90,125,0.6));
+            border: 1px solid rgba(255,255,255,0.15);
+        }
+
+        .vehicle-large::after {
+            content: "";
+            position: absolute;
+            width: 43px;
+            height: 17px;
+            left: 11px;
+            bottom: 13px;
+            border-radius: 7px;
+            background: rgba(4,14,24,0.35);
+        }
+
+        .monitor-badge {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            padding: 5px 8px;
+            border-radius: 7px;
+            color: var(--green);
+            background: rgba(38,230,162,0.08);
+            font-size: 8px;
+            font-weight: 700;
+        }
+
+        .monitor-badge .live-dot {
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: var(--green);
+            box-shadow: 0 0 8px var(--green);
+            animation: blink 1s infinite;
+        }
+
+        @keyframes blink {
+            50% {
+                opacity: 0.25;
+            }
+        }
+
+        .vehicle-info {
+            position: absolute;
+            bottom: 16px;
+            left: 16px;
+            right: 16px;
+            display: flex;
+            justify-content: space-between;
+            color: var(--muted);
+            font-size: 8px;
+        }
+
+        .sensor-grid {
+            display: grid;
+            grid-template-columns: repeat(2,1fr);
+            gap: 10px;
+        }
+
+        .sensor-metric {
+            position: relative;
+            min-height: 102px;
+            padding: 14px;
+            border: 1px solid var(--border);
+            border-radius: 13px;
+            background: rgba(255,255,255,0.022);
+        }
+
+        .sensor-metric-head {
+            display: flex;
+            justify-content: space-between;
+            color: var(--muted);
+            font-size: 9px;
+        }
+
+        .sensor-metric i {
+            color: var(--cyan);
+        }
+
+        .sensor-value {
+            font-family: "Space Grotesk", sans-serif;
+            font-size: 21px;
+            font-weight: 700;
+            margin-top: 11px;
+        }
+
+        .sensor-unit {
+            color: var(--muted);
+            font-size: 9px;
+        }
+
+        .metric-bar {
+            height: 4px;
+            margin-top: 10px;
+            overflow: hidden;
+            border-radius: 10px;
+            background: #172536;
+        }
+
+        .metric-bar span {
+            display: block;
+            height: 100%;
+            border-radius: inherit;
+            background: linear-gradient(90deg, var(--cyan), var(--blue));
+            animation: barPulse 2.5s ease-in-out infinite alternate;
+        }
+
+        @keyframes barPulse {
+            from {
+                opacity: 0.65;
+            }
+            to {
+                opacity: 1;
+            }
+        }
+
+        .gps-box {
+            grid-column: span 2;
+            padding: 14px;
+            border: 1px solid var(--border);
+            border-radius: 13px;
+            background: rgba(255,255,255,0.022);
+        }
+
+        .gps-data {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .gps-location {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+        }
+
+        .gps-icon {
+            width: 35px;
+            height: 35px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--green);
+            background: rgba(38,230,162,0.08);
+        }
+
+        .gps-location strong {
+            display: block;
+            font-size: 10px;
+        }
+
+        .gps-location span {
+            display: block;
+            color: var(--muted);
+            font-size: 8px;
+            margin-top: 3px;
+        }
+
+        .connection {
+            color: var(--green);
+            font-size: 8px;
+        }
+
+        .ai-panel {
+            position: relative;
+            overflow: hidden;
+            min-height: 360px;
+            padding: 22px;
+            background:
+                    radial-gradient(circle at 50% 40%, rgba(167,121,255,0.12), transparent 35%),
+                    var(--surface);
+        }
+
+        .ai-core {
+            width: 145px;
+            height: 145px;
+            margin: 25px auto;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .ai-ring {
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+            border: 1px solid rgba(167,121,255,0.35);
+            animation: aiRotate 8s linear infinite;
+        }
+
+        .ai-ring::before {
+            content: "";
+            position: absolute;
+            width: 9px;
+            height: 9px;
+            left: 10px;
+            top: 23px;
+            border-radius: 50%;
+            background: var(--purple);
+            box-shadow: 0 0 15px var(--purple);
+        }
+
+        .ai-ring-2 {
+            inset: 17px;
+            border-color: rgba(39,217,255,0.30);
+            animation-direction: reverse;
+            animation-duration: 5s;
+        }
+
+        .ai-ring-3 {
+            inset: 35px;
+            border-color: rgba(38,230,162,0.35);
+            animation-duration: 3s;
+        }
+
+        @keyframes aiRotate {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .ai-brain {
+            width: 60px;
+            height: 60px;
+            border-radius: 19px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #e2d6ff;
+            font-size: 27px;
+            background: linear-gradient(135deg, rgba(167,121,255,0.28), rgba(39,217,255,0.18));
+            border: 1px solid rgba(167,121,255,0.30);
+            box-shadow: 0 0 35px rgba(167,121,255,0.20);
+        }
+
+        .ai-status {
+            padding: 13px;
+            text-align: center;
+            border: 1px solid rgba(38,230,162,0.15);
+            border-radius: 12px;
+            background: rgba(38,230,162,0.045);
+        }
+
+        .ai-status strong {
+            display: block;
+            color: var(--green);
+            font-family: "Space Grotesk", sans-serif;
+            font-size: 15px;
+        }
+
+        .ai-status span {
+            display: block;
+            color: var(--muted);
+            font-size: 8px;
+            margin-top: 5px;
+        }
+
+        .ai-stats {
+            display: grid;
+            grid-template-columns: repeat(3,1fr);
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .ai-stat {
+            padding: 10px;
+            border: 1px solid var(--border);
+            border-radius: 9px;
+            background: rgba(255,255,255,0.018);
+            text-align: center;
+        }
+
+        .ai-stat span {
+            display: block;
+            color: var(--muted);
+            font-size: 8px;
+        }
+
+        .ai-stat strong {
+            display: block;
+            margin-top: 5px;
+            font-size: 11px;
+        }
+
+        .emergency-panel {
+            border-color: rgba(255,79,109,0.20);
+            background:
+                    radial-gradient(circle at 90% 10%, rgba(255,79,109,0.09), transparent 35%),
+                    var(--surface);
+        }
+
+        .emergency-alert {
+            display: flex;
+            align-items: center;
+            gap: 13px;
+            padding: 13px;
+            margin-bottom: 12px;
+            border: 1px solid rgba(255,79,109,0.18);
+            border-radius: 13px;
+            background: rgba(255,79,109,0.045);
+        }
+
+        .emergency-icon {
+            width: 42px;
+            height: 42px;
+            flex: 0 0 42px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 19px;
+            background: linear-gradient(135deg, var(--red), var(--orange));
+            box-shadow: 0 0 25px rgba(255,79,109,0.18);
+        }
+
+        .emergency-alert strong {
+            display: block;
+            font-size: 11px;
+        }
+
+        .emergency-alert span {
+            display: block;
+            color: var(--muted);
+            font-size: 8px;
+            margin-top: 4px;
+        }
+
+        .emergency-data {
+            display: grid;
+            grid-template-columns: repeat(2,1fr);
+            gap: 9px;
+        }
+
+        .data-row {
+            padding: 10px;
+            border: 1px solid var(--border);
+            border-radius: 9px;
+            background: rgba(255,255,255,0.02);
+        }
+
+        .data-row span {
+            display: block;
+            color: var(--muted);
+            font-size: 8px;
+        }
+
+        .data-row strong {
+            display: block;
+            margin-top: 5px;
+            font-size: 10px;
+        }
+
+        .emergency-actions {
+            display: flex;
+            gap: 7px;
+            margin-top: 11px;
+        }
+
+        .emergency-actions .btn {
+            flex: 1;
+            min-height: 35px;
+            font-size: 8px;
+        }
+
+        .analytics-grid {
+            display: grid;
+            grid-template-columns: 1.5fr 1fr;
+            gap: 18px;
+            margin-bottom: 18px;
+        }
+
+        .chart-box {
+            height: 285px;
+            position: relative;
+        }
+
+        .chart-box.small {
+            height: 245px;
+        }
+
+        .chart-box canvas {
+            width: 100% !important;
+            height: 100% !important;
+        }
+
+        .map-panel {
+            margin-bottom: 18px;
+        }
+
+        #map {
+            height: 430px;
+            width: 100%;
+            overflow: hidden;
+            border-radius: 14px;
+            border: 1px solid var(--border);
+            filter: saturate(0.8) contrast(1.05);
+        }
+
+        .map-toolbar {
+            display: flex;
+            gap: 7px;
+            flex-wrap: wrap;
+        }
+
+        .map-filter {
+            padding: 6px 9px;
+            border: 1px solid var(--border);
+            border-radius: 7px;
+            color: var(--muted);
+            background: rgba(255,255,255,0.025);
+            font-size: 8px;
+        }
+
+        .map-filter.active {
+            color: var(--cyan);
+            border-color: var(--border-strong);
+            background: rgba(39,217,255,0.06);
+        }
+
+        .sensor-status-grid {
+            display: grid;
+            grid-template-columns: repeat(7,1fr);
+            gap: 10px;
+            margin-bottom: 18px;
+        }
+
+        .sensor-card {
+            padding: 15px 11px;
+            text-align: center;
+            border: 1px solid var(--border);
+            border-radius: 13px;
+            background: rgba(255,255,255,0.02);
+            transition: all var(--transition);
+        }
+
+        .sensor-card:hover {
+            transform: translateY(-3px);
+            border-color: var(--border-strong);
+        }
+
+        .sensor-icon {
+            width: 37px;
+            height: 37px;
+            margin: 0 auto 10px;
+            border-radius: 11px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--cyan);
+            background: rgba(39,217,255,0.07);
+            font-size: 16px;
+        }
+
+        .sensor-card h4 {
+            font-size: 9px;
+            font-weight: 600;
+        }
+
+        .sensor-state {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            margin-top: 7px;
+            color: var(--green);
+            font-size: 7px;
+            font-weight: 700;
+        }
+
+        .sensor-state::before {
+            content: "";
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: currentColor;
+            box-shadow: 0 0 7px currentColor;
+        }
+
+        .sensor-card.offline .sensor-state {
+            color: var(--red);
+        }
+
+        .table-panel {
+            margin-bottom: 18px;
+        }
+
+        .table-tools {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            flex-wrap: wrap;
+        }
+
+        .table-search {
+            position: relative;
+        }
+
+        .table-search i {
+            position: absolute;
+            left: 9px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--muted);
+            font-size: 11px;
+        }
+
+        .table-search input,
+        .filter-select {
+            height: 32px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            outline: none;
+            color: var(--text);
+            background: rgba(255,255,255,0.025);
+            font-size: 8px;
+        }
+
+        .table-search input {
+            width: 160px;
+            padding: 0 9px 0 27px;
+        }
+
+        .filter-select {
+            padding: 0 8px;
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            min-width: 850px;
+            border-collapse: collapse;
+        }
+
+        th {
+            padding: 12px 10px;
+            text-align: left;
+            color: var(--muted);
+            border-bottom: 1px solid var(--border);
+            font-size: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.7px;
+            white-space: nowrap;
+        }
+
+        td {
+            padding: 13px 10px;
+            color: var(--muted-light);
+            border-bottom: 1px solid rgba(255,255,255,0.045);
+            font-size: 9px;
+            white-space: nowrap;
+        }
+
+        tbody tr {
+            transition: background var(--transition);
+        }
+
+        tbody tr:hover {
+            background: rgba(39,217,255,0.025);
+        }
+
+        .table-id {
+            color: var(--cyan);
+            font-weight: 600;
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 5px 8px;
+            border-radius: 6px;
+            font-size: 7px;
+            font-weight: 700;
+            letter-spacing: 0.4px;
+        }
+
+        .badge-critical {
+            color: #ff8d9f;
+            background: rgba(255,79,109,0.10);
+        }
+
+        .badge-high {
+            color: #ffb081;
+            background: rgba(255,139,77,0.10);
+        }
+
+        .badge-medium {
+            color: #ffe08c;
+            background: rgba(255,200,87,0.10);
+        }
+
+        .badge-low {
+            color: #72efc0;
+            background: rgba(38,230,162,0.10);
+        }
+
+        .badge-resolved {
+            color: #75d8ff;
+            background: rgba(39,217,255,0.08);
+        }
+
+        .badge-pending {
+            color: #ffc6d0;
+            background: rgba(255,79,109,0.07);
+        }
+
+        .action-btn {
+            width: 27px;
+            height: 27px;
+            border: 1px solid var(--border);
+            border-radius: 7px;
+            color: var(--muted-light);
+            background: rgba(255,255,255,0.025);
+        }
+
+        .action-btn:hover {
+            color: var(--cyan);
+            border-color: var(--border-strong);
+        }
+
+        .technology-grid {
+            display: grid;
+            grid-template-columns: repeat(9,1fr);
+            gap: 9px;
+            margin-bottom: 18px;
+        }
+
+        .tech {
+            min-height: 78px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            color: var(--muted);
+            background: rgba(255,255,255,0.018);
+            transition: all var(--transition);
+        }
+
+        .tech:hover {
+            color: var(--text);
+            border-color: var(--border-strong);
+            transform: translateY(-3px);
+        }
+
+        .tech i {
+            font-size: 20px;
+            color: var(--cyan);
+        }
+
+        .tech span {
+            font-size: 8px;
+        }
+
+        footer {
+            padding: 28px 4px 10px;
+            color: var(--muted);
+        }
+
+        .footer-main {
+            display: grid;
+            grid-template-columns: 1.5fr 1fr 1fr 1fr;
+            gap: 30px;
+            padding: 25px 0;
+            border-top: 1px solid var(--border);
+        }
+
+        .footer-brand h3 {
+            font-family: "Space Grotesk", sans-serif;
+            font-size: 16px;
+        }
+
+        .footer-brand p {
+            max-width: 280px;
+            color: var(--muted);
+            font-size: 9px;
+            line-height: 1.7;
+            margin-top: 8px;
+        }
+
+        .footer-column h4 {
+            color: var(--text);
+            font-size: 9px;
+            margin-bottom: 11px;
+        }
+
+        .footer-column a {
+            display: block;
+            color: var(--muted);
+            font-size: 9px;
+            margin-bottom: 8px;
+        }
+
+        .footer-column a:hover {
+            color: var(--cyan);
+        }
+
+        .footer-bottom {
+            display: flex;
+            justify-content: space-between;
+            padding-top: 15px;
+            border-top: 1px solid var(--border);
+            font-size: 8px;
+        }
+
+        .toast-container {
+            position: fixed;
+            right: 20px;
+            bottom: 20px;
+            z-index: 5000;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .toast {
+            min-width: 280px;
+            max-width: 360px;
+            padding: 13px;
+            display: flex;
+            gap: 10px;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            background: rgba(10,20,33,0.95);
+            backdrop-filter: blur(20px);
+            box-shadow: var(--shadow);
+            animation: toastIn 0.3s ease forwards;
+        }
+
+        .toast.hide {
+            animation: toastOut 0.3s ease forwards;
+        }
+
+        .toast-icon {
+            width: 29px;
+            height: 29px;
+            flex: 0 0 29px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+            color: var(--cyan);
+            background: rgba(39,217,255,0.08);
+        }
+
+        .toast strong {
+            display: block;
+            font-size: 9px;
+        }
+
+        .toast p {
+            color: var(--muted);
+            font-size: 8px;
+            margin-top: 4px;
+        }
+
+        @keyframes toastIn {
+            from {
+                opacity: 0;
+                transform: translateX(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        @keyframes toastOut {
+            to {
+                opacity: 0;
+                transform: translateX(30px);
+            }
+        }
+
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 4000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            background: rgba(0,0,0,0.72);
+            backdrop-filter: blur(8px);
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.25s ease;
+        }
+
+        .modal-overlay.show {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .modal {
+            width: 100%;
+            max-width: 580px;
+            max-height: 90vh;
+            overflow-y: auto;
+            border: 1px solid var(--border-strong);
+            border-radius: 19px;
+            background: var(--surface-solid);
+            box-shadow: 0 30px 100px rgba(0,0,0,0.55);
+            transform: scale(0.95);
+            transition: transform 0.25s ease;
+        }
+
+        .modal-overlay.show .modal {
+            transform: scale(1);
+        }
+
+        .modal-header {
+            padding: 18px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .modal-header h3 {
+            font-family: "Space Grotesk", sans-serif;
+            font-size: 15px;
+        }
+
+        .modal-close {
+            width: 30px;
+            height: 30px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--muted);
+            background: transparent;
+        }
+
+        .modal-body {
+            padding: 20px;
+        }
+
+        .modal-grid {
+            display: grid;
+            grid-template-columns: repeat(2,1fr);
+            gap: 10px;
+        }
+
+        .modal-field {
+            padding: 12px;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            background: rgba(255,255,255,0.025);
+        }
+
+        .modal-field span {
+            display: block;
+            color: var(--muted);
+            font-size: 8px;
+        }
+
+        .modal-field strong {
+            display: block;
+            margin-top: 5px;
+            font-size: 10px;
+        }
+
+        .reveal {
+            opacity: 0;
+            transform: translateY(18px);
+            transition: opacity 0.6s ease, transform 0.6s ease;
+        }
+
+        .reveal.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .emergency-mode {
+            --cyan: #ff617b;
+            --blue: #ff405d;
+        }
+
+        .emergency-mode .ai-panel {
+            animation: emergencyPulse 1s infinite alternate;
+        }
+
+        @keyframes emergencyPulse {
+            from {
+                box-shadow: 0 0 0 rgba(255,79,109,0);
+            }
+            to {
+                box-shadow: 0 0 35px rgba(255,79,109,0.16);
+            }
+        }
+
+        @media (max-width: 1250px) {
+            :root {
+                --sidebar: 225px;
+            }
+
+            .stats-grid {
+                grid-template-columns: repeat(2,1fr);
+            }
+
+            .sensor-status-grid {
+                grid-template-columns: repeat(4,1fr);
+            }
+
+            .technology-grid {
+                grid-template-columns: repeat(5,1fr);
+            }
+        }
+
+        @media (max-width: 1050px) {
+            .hero {
+                grid-template-columns: 1fr;
+            }
+
+            .hero-visual {
+                min-height: 220px;
+            }
+
+            .content-grid,
+            .analytics-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 800px) {
+            :root {
+                --sidebar: 250px;
+            }
+
+            .sidebar {
+                transform: translateX(-100%);
+            }
+
+            .sidebar.open {
+                transform: translateX(0);
+            }
+
+            .mobile-overlay.show {
+                display: block;
+            }
+
+            .main {
+                margin-left: 0;
+            }
+
+            .mobile-menu {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+            }
+
+            .search-box {
+                display: none;
+            }
+
+            .profile-name {
+                display: none;
+            }
+
+            .content {
+                padding: 18px;
+            }
+
+            .hero {
+                padding: 27px;
+            }
+
+            .monitor-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .vehicle-panel {
+                min-height: 280px;
+            }
+
+            .sensor-status-grid {
+                grid-template-columns: repeat(3,1fr);
+            }
+
+            .footer-main {
+                grid-template-columns: repeat(2,1fr);
+            }
+        }
+
+        @media (max-width: 550px) {
+            .topbar {
+                padding: 0 15px;
+            }
+
+            .breadcrumb {
+                display: none;
+            }
+
+            .top-right {
+                margin-left: auto;
+            }
+
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .hero h2 {
+                font-size: 36px;
+            }
+
+            .hero-visual {
+                display: none;
+            }
+
+            .sensor-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .gps-box {
+                grid-column: span 1;
+            }
+
+            .emergency-data,
+            .modal-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .sensor-status-grid {
+                grid-template-columns: repeat(2,1fr);
+            }
+
+            .technology-grid {
+                grid-template-columns: repeat(3,1fr);
+            }
+
+            .footer-main {
+                grid-template-columns: 1fr;
+            }
+
+            .footer-bottom {
+                flex-direction: column;
+                gap: 7px;
+            }
+
+            .chart-box {
+                height: 240px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="loader" id="loader">
+    <div class="loader-inner">
+        <div class="loader-logo">
+            <i class="bi bi-shield-check"></i>
+        </div>
+        <div class="loader-title">AI Accident Detection System</div>
+        <div class="loader-line">
+            <span></span>
+        </div>
+    </div>
+</div>
+
+<div class="mobile-overlay" id="mobileOverlay"></div>
+
+<aside class="sidebar" id="sidebar">
+
+    <div class="brand">
+        <div class="brand-logo">
+            <i class="bi bi-shield-fill-check"></i>
+        </div>
+
+        <div>
+            <h1>RoadSafe AI</h1>
+            <p>INTELLIGENT ROAD SAFETY</p>
+        </div>
+    </div>
+
+    <div class="nav-label">Main Navigation</div>
+
+    <a href="#dashboard" class="nav-link active">
+        <i class="bi bi-grid-1x2-fill"></i>
+        Dashboard
+    </a>
+
+    <a href="#monitoring" class="nav-link">
+        <i class="bi bi-broadcast-pin"></i>
+        Live Monitoring
+    </a>
+
+    <a href="#reports" class="nav-link">
+        <i class="bi bi-file-earmark-bar-graph"></i>
+        Accident Reports
+    </a>
+
+    <a href="#sensors" class="nav-link">
+        <i class="bi bi-cpu"></i>
+        Sensors
+    </a>
+
+    <a href="#analytics" class="nav-link">
+        <i class="bi bi-graph-up-arrow"></i>
+        Analytics
+    </a>
+
+    <div class="nav-label">System</div>
+
+    <a href="#map-section" class="nav-link">
+        <i class="bi bi-geo-alt"></i>
+        GPS Map
+    </a>
+
+    <a href="#technology" class="nav-link">
+        <i class="bi bi-layers"></i>
+        Technology
+    </a>
+
+    <a href="#" class="nav-link" onclick="showToast('Settings module ready for integration','System');return false;">
+        <i class="bi bi-sliders"></i>
+        Settings
+    </a>
+
+    <div class="sidebar-bottom">
+
+        <div class="system-mini">
+
+            <div class="system-mini-head">
+                <span class="system-mini-title">SYSTEM STATUS</span>
+
+                <span class="online" style="font-size:8px">
+                    <span class="status-dot"></span>
+                    ONLINE
+                </span>
+            </div>
+
+            <div class="mini-row">
+                <span>API Gateway</span>
+                <span id="sidebarApi">CONNECTED</span>
+            </div>
+
+            <div class="mini-row">
+                <span>Database</span>
+                <span>READY</span>
+            </div>
+
+            <div class="mini-row">
+                <span>AI Engine</span>
+                <span>ACTIVE</span>
+            </div>
+
+        </div>
+
+    </div>
+
+</aside>
+
+<main class="main">
+
+    <header class="topbar">
+
+        <div class="top-left">
+
+            <button class="mobile-menu" id="mobileMenu">
+                <i class="bi bi-list"></i>
+            </button>
+
+            <div class="breadcrumb">
+                Control Center
+                <span> / </span>
+                <strong>Dashboard</strong>
+            </div>
+
+        </div>
+
+        <div class="top-right">
+
+            <div class="search-box">
+                <i class="bi bi-search"></i>
+                <input
+                        type="text"
+                        id="globalSearch"
+                        placeholder="Search system...">
+            </div>
+
+            <button class="icon-button" id="themeToggle" title="Toggle theme">
+                <i class="bi bi-moon-stars"></i>
+            </button>
+
+            <div class="profile">
+
+                <button class="profile-button" id="profileButton">
+
+                    <div class="avatar">AD</div>
+
+                    <div class="profile-name">
+                        Administrator
+                        <span>System Operator</span>
+                    </div>
+
+                    <i class="bi bi-chevron-down" style="font-size:8px"></i>
+
+                </button>
+
+                <div class="dropdown" id="profileDropdown">
+
+                    <div class="dropdown-item">
+                        <i class="bi bi-person"></i>
+                        Profile
+                    </div>
+
+                    <div class="dropdown-item">
+                        <i class="bi bi-shield-lock"></i>
+                        Security
+                    </div>
+
+                    <div class="dropdown-item">
+                        <i class="bi bi-gear"></i>
+                        Preferences
+                    </div>
+
+                    <div class="dropdown-item">
+                        <i class="bi bi-box-arrow-right"></i>
+                        Sign out
+                    </div>
+
+                </div>
+
+            </div>
+
+            <div class="profile">
+
+                <button class="icon-button" id="notificationButton">
+                    <i class="bi bi-bell"></i>
+                    <span class="notification-dot"></span>
+                </button>
+
+                <div class="dropdown notification-panel" id="notificationPanel">
+
+                    <div class="notification-header">
+                        <strong>Notifications</strong>
+                        <span>3 NEW</span>
+                    </div>
+
+                    <div class="notification-item">
+                        <div class="notification-icon">
+                            <i class="bi bi-exclamation-triangle"></i>
+                        </div>
+                        <p>
+                            Emergency response module is operational.
+                            <small>2 minutes ago</small>
+                        </p>
+                    </div>
+
+                    <div class="notification-item">
+                        <div class="notification-icon" style="color:var(--cyan);background:rgba(39,217,255,.08)">
+                            <i class="bi bi-cpu"></i>
+                        </div>
+                        <p>
+                            Sensor network synchronized successfully.
+                            <small>8 minutes ago</small>
+                        </p>
+                    </div>
+
+                    <div class="notification-item">
+                        <div class="notification-icon" style="color:var(--green);background:rgba(38,230,162,.08)">
+                            <i class="bi bi-database-check"></i>
+                        </div>
+                        <p>
+                            Accident database connection healthy.
+                            <small>12 minutes ago</small>
+                        </p>
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </header>
+
+    <div class="content" id="dashboard">
+
+        <section class="hero reveal">
+
+            <div>
+
+                <div class="eyebrow">
+                    <i class="bi bi-broadcast"></i>
+                    SYSTEM ONLINE
+                </div>
+
+                <h2>
+                    AI Accident
+                    <span>Detection System</span>
+                </h2>
+
+                <p class="hero-description">
+                    Real-time intelligent road safety monitoring combining
+                    IoT sensors, AI-based accident analysis, GPS positioning,
+                    emergency communication and data-driven response
+                    intelligence.
+                </p>
+
+                <div class="hero-actions">
+
+                    <button class="btn btn-primary" onclick="startMonitoring()">
+                        <i class="bi bi-play-circle"></i>
+                        Start Live Monitoring
+                    </button>
+
+                    <a href="#reports" class="btn">
+                        <i class="bi bi-file-earmark-text"></i>
+                        View Accident Reports
+                    </a>
+
+                </div>
+
+            </div>
+
+            <div class="hero-visual">
+
+                <div class="radar">
+
+                    <div class="radar-line"></div>
+
+                    <div class="road"></div>
+
+                    <div class="vehicle"></div>
+
+                    <span class="sensor-node node-1"></span>
+                    <span class="sensor-node node-2"></span>
+                    <span class="sensor-node node-3"></span>
+                    <span class="sensor-node node-4"></span>
+
+                </div>
+
+                <div class="ai-badge">
+                    <i class="bi bi-stars"></i>
+                    AI SENSOR FUSION ACTIVE
+                </div>
+
+            </div>
+
+        </section>
+
+        <section class="stats-grid reveal">
+
+            <div class="card stat-card">
+
+                <div class="stat-glow glow-blue"></div>
+
+                <div class="stat-top">
+                    <span class="stat-label">Total Accidents</span>
+
+                    <div class="stat-icon" style="color:var(--blue)">
+                        <i class="bi bi-car-front-fill"></i>
+                    </div>
+                </div>
+
+                <div class="stat-value counter" data-target="0">0</div>
+
+                <div class="stat-footer">
+                    <span class="positive">
+                        <i class="bi bi-arrow-up"></i>
+                        8.4%
+                    </span>
+                    vs previous period
+                </div>
+
+            </div>
+
+            <div class="card stat-card">
+
+                <div class="stat-glow glow-red"></div>
+
+                <div class="stat-top">
+                    <span class="stat-label">Detected Today</span>
+
+                    <div class="stat-icon" style="color:var(--red)">
+                        <i class="bi bi-broadcast"></i>
+                    </div>
+                </div>
+
+                <div class="stat-value counter" data-target="0">0</div>
+
+                <div class="stat-footer">
+                    <span class="online">
+                        <span class="status-dot"></span>
+                        LIVE
+                    </span>
+                    real-time events
+                </div>
+
+            </div>
+
+            <div class="card stat-card">
+
+                <div class="stat-glow glow-yellow"></div>
+
+                <div class="stat-top">
+                    <span class="stat-label">Emergency Alerts</span>
+
+                    <div class="stat-icon" style="color:var(--yellow)">
+                        <i class="bi bi-bell-fill"></i>
+                    </div>
+                </div>
+
+                <div class="stat-value counter" data-target="0">0</div>
+
+                <div class="stat-footer">
+                    <span class="negative">
+                        <i class="bi bi-exclamation-circle"></i>
+                        3 pending
+                    </span>
+                    response actions
+                </div>
+
+            </div>
+
+            <div class="card stat-card">
+
+                <div class="stat-glow glow-green"></div>
+
+                <div class="stat-top">
+                    <span class="stat-label">System Accuracy</span>
+
+                    <div class="stat-icon" style="color:var(--green)">
+                        <i class="bi bi-stars"></i>
+                    </div>
+                </div>
+
+                <div class="stat-value">96.8%</div>
+
+                <div class="stat-footer">
+                    <span class="positive">
+                        <i class="bi bi-arrow-up"></i>
+                        2.1%
+                    </span>
+                    AI detection performance
+                </div>
+
+            </div>
+
+        </section>
+
+        <section class="content-grid reveal" id="monitoring">
+
+            <div class="card panel">
+
+                <div class="section-title">
+
+                    <div class="section-title-left">
+
+                        <div class="section-icon">
+                            <i class="bi bi-broadcast"></i>
+                        </div>
+
+                        <div>
+                            <h3>Live Monitoring</h3>
+                            <p>Real-time vehicle and sensor telemetry</p>
+                        </div>
+
+                    </div>
+
+                    <div class="section-tag">
+                        <span class="status-dot online"></span>
+                        LIVE SENSOR DATA
+                    </div>
+
+                </div>
+
+                <div class="monitor-grid">
+
+                    <div class="vehicle-panel">
+
+                        <div class="monitor-badge">
+                            <span class="live-dot"></span>
+                            LIVE
+                        </div>
+
+                        <div class="vehicle-large"></div>
+
+                        <div class="vehicle-info">
+                            <span>VEHICLE ID: VH-2048</span>
+                            <span>CONNECTED</span>
+                        </div>
+
+                    </div>
+
+                    <div class="sensor-grid">
+
+                        <div class="sensor-metric">
+
+                            <div class="sensor-metric-head">
+                                <span>Speed</span>
+                                <i class="bi bi-speedometer2"></i>
+                            </div>
+
+                            <div class="sensor-value">
+                                <span id="speedValue">64</span>
+                                <span class="sensor-unit">km/h</span>
+                            </div>
+
+                            <div class="metric-bar">
+                                <span style="width:64%"></span>
+                            </div>
+
+                        </div>
+
+                        <div class="sensor-metric">
+
+                            <div class="sensor-metric-head">
+                                <span>Acceleration</span>
+                                <i class="bi bi-activity"></i>
+                            </div>
+
+                            <div class="sensor-value">
+                                <span id="accelerationValue">2.4</span>
+                                <span class="sensor-unit">g</span>
+                            </div>
+
+                            <div class="metric-bar">
+                                <span style="width:38%"></span>
+                            </div>
+
+                        </div>
+
+                        <div class="sensor-metric">
+
+                            <div class="sensor-metric-head">
+                                <span>Impact Force</span>
+                                <i class="bi bi-lightning-charge"></i>
+                            </div>
+
+                            <div class="sensor-value">
+                                <span id="impactValue">6.8</span>
+                                <span class="sensor-unit">kN</span>
+                            </div>
+
+                            <div class="metric-bar">
+                                <span style="width:45%"></span>
+                            </div>
+
+                        </div>
+
+                        <div class="sensor-metric">
+
+                            <div class="sensor-metric-head">
+                                <span>Gyroscope</span>
+                                <i class="bi bi-arrow-repeat"></i>
+                            </div>
+
+                            <div class="sensor-value">
+                                <span id="gyroValue">14.2</span>
+                                <span class="sensor-unit">°/s</span>
+                            </div>
+
+                            <div class="metric-bar">
+                                <span style="width:29%"></span>
+                            </div>
+
+                        </div>
+
+                        <div class="sensor-metric">
+
+                            <div class="sensor-metric-head">
+                                <span>Temperature</span>
+                                <i class="bi bi-thermometer-half"></i>
+                            </div>
+
+                            <div class="sensor-value">
+                                <span id="temperatureValue">32</span>
+                                <span class="sensor-unit">°C</span>
+                            </div>
+
+                            <div class="metric-bar">
+                                <span style="width:52%"></span>
+                            </div>
+
+                        </div>
+
+                        <div class="sensor-metric">
+
+                            <div class="sensor-metric-head">
+                                <span>Vibration</span>
+                                <i class="bi bi-bezier2"></i>
+                            </div>
+
+                            <div class="sensor-value">
+                                <span id="vibrationValue">0.18</span>
+                                <span class="sensor-unit">g</span>
+                            </div>
+
+                            <div class="metric-bar">
+                                <span style="width:21%"></span>
+                            </div>
+
+                        </div>
+
+                        <div class="gps-box">
+
+                            <div class="gps-data">
+
+                                <div class="gps-location">
+
+                                    <div class="gps-icon">
+                                        <i class="bi bi-geo-alt-fill"></i>
+                                    </div>
+
+                                    <div>
+                                        <strong id="gpsText">
+                                            11.0168° N, 76.9558° E
+                                        </strong>
+
+                                        <span>
+                                            GPS position • Accuracy ±4.2m
+                                        </span>
+                                    </div>
+
+                                </div>
+
+                                <span class="connection">
+                                    <span class="status-dot"></span>
+                                    GPS CONNECTED
+                                </span>
+
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+            <div class="card ai-panel" id="aiPanel">
+
+                <div class="section-title">
+
+                    <div class="section-title-left">
+
+                        <div class="section-icon" style="color:var(--purple);background:rgba(167,121,255,.08)">
+                            <i class="bi bi-stars"></i>
+                        </div>
+
+                        <div>
+                            <h3>AI Accident Analysis</h3>
+                            <p>Multi-sensor intelligence engine</p>
+                        </div>
+
+                    </div>
+
+                    <div class="section-tag">
+                        AI CORE
+                    </div>
+
+                </div>
+
+                <div class="ai-core">
+
+                    <div class="ai-ring"></div>
+                    <div class="ai-ring ai-ring-2"></div>
+                    <div class="ai-ring ai-ring-3"></div>
+
+                    <div class="ai-brain">
+                        <i class="bi bi-cpu-fill"></i>
+                    </div>
+
+                </div>
+
+                <div class="ai-status" id="aiStatus">
+
+                    <strong id="detectionState">
+                        NO ACCIDENT DETECTED
+                    </strong>
+
+                    <span id="detectionDescription">
+                        Sensor fusion is operating within normal parameters
+                    </span>
+
+                </div>
+
+                <div class="ai-stats">
+
+                    <div class="ai-stat">
+                        <span>AI CONFIDENCE</span>
+                        <strong id="confidenceValue">98.4%</strong>
+                    </div>
+
+                    <div class="ai-stat">
+                        <span>RISK LEVEL</span>
+                        <strong class="online" id="riskLevel">LOW</strong>
+                    </div>
+
+                    <div class="ai-stat">
+                        <span>SENSOR FUSION</span>
+                        <strong class="online">ACTIVE</strong>
+                    </div>
+
+                </div>
+
+            </div>
+
+        </section>
+
+        <section class="content-grid reveal">
+
+            <div class="card panel emergency-panel">
+
+                <div class="section-title">
+
+                    <div class="section-title-left">
+
+                        <div class="section-icon" style="color:var(--red);background:rgba(255,79,109,.08)">
+                            <i class="bi bi-exclamation-triangle-fill"></i>
+                        </div>
+
+                        <div>
+                            <h3>Emergency Alert Center</h3>
+                            <p>Emergency response communication</p>
+                        </div>
+
+                    </div>
+
+                    <div class="section-tag">
+                        RESPONSE READY
+                    </div>
+
+                </div>
+
+                <div class="emergency-alert">
+
+                    <div class="emergency-icon">
+                        <i class="bi bi-shield-exclamation"></i>
+                    </div>
+
+                    <div>
+                        <strong id="emergencyTitle">
+                            Accident monitoring active
+                        </strong>
+
+                        <span id="emergencyDescription">
+                            No active emergency requiring immediate response
+                        </span>
+                    </div>
+
+                </div>
+
+                <div class="emergency-data">
+
+                    <div class="data-row">
+                        <span>TIME</span>
+                        <strong id="emergencyTime">10:42:18 AM</strong>
+                    </div>
+
+                    <div class="data-row">
+                        <span>GPS LOCATION</span>
+                        <strong>11.0168, 76.9558</strong>
+                    </div>
+
+                    <div class="data-row">
+                        <span>VEHICLE ID</span>
+                        <strong>VH-2048</strong>
+                    </div>
+
+                    <div class="data-row">
+                        <span>SEVERITY</span>
+                        <strong id="emergencySeverity">LOW</strong>
+                    </div>
+
+                </div>
+
+                <div class="emergency-actions">
+
+                    <button class="btn btn-danger" onclick="sendEmergencyAlert()">
+                        <i class="bi bi-broadcast-pin"></i>
+                        Send Emergency Alert
+                    </button>
+
+                    <button class="btn" onclick="openMap()">
+                        <i class="bi bi-geo-alt"></i>
+                        View Location
+                    </button>
+
+                    <button class="btn" onclick="openAccidentModal(sampleAccidents[0])">
+                        <i class="bi bi-info-circle"></i>
+                        View Details
+                    </button>
+
+                </div>
+
+            </div>
+
+            <div class="card panel">
+
+                <div class="section-title">
+
+                    <div class="section-title-left">
+
+                        <div class="section-icon">
+                            <i class="bi bi-sign-turn-right"></i>
+                        </div>
+
+                        <div>
+                            <h3>Emergency Route</h3>
+                            <p>Offline intelligent route recommendation</p>
+                        </div>
+
+                    </div>
+
+                    <div class="section-tag">OFFLINE READY</div>
+
+                </div>
+
+                <div style="padding:20px;border:1px solid var(--border);border-radius:14px;background:linear-gradient(135deg,rgba(39,217,255,.04),rgba(66,133,255,.04))">
+
+                    <div style="display:flex;justify-content:space-between;align-items:center">
+
+                        <div>
+                            <span style="display:block;color:var(--muted);font-size:8px">
+                                RECOMMENDED ROAD
+                            </span>
+
+                            <strong id="routeName" style="display:block;font-family:'Space Grotesk';font-size:22px;margin-top:7px">
+                                ROAD 2
+                            </strong>
+                        </div>
+
+                        <div style="width:43px;height:43px;border-radius:12px;display:flex;align-items:center;justify-content:center;color:var(--green);background:rgba(38,230,162,.08)">
+                            <i class="bi bi-check2-circle" style="font-size:21px"></i>
+                        </div>
+
+                    </div>
+
+                    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:20px">
+
+                        <div class="data-row">
+                            <span>DISTANCE</span>
+                            <strong id="routeDistance">6.0 km</strong>
+                        </div>
+
+                        <div class="data-row">
+                            <span>TRAFFIC</span>
+                            <strong id="routeTraffic">14</strong>
+                        </div>
+
+                        <div class="data-row">
+                            <span>SCORE</span>
+                            <strong id="routeScore">8.80</strong>
+                        </div>
+
+                    </div>
+
+                    <div style="margin-top:15px;padding:9px;border-radius:8px;background:rgba(38,230,162,.05);color:var(--green);font-size:8px">
+                        <i class="bi bi-wifi-off"></i>
+                        Route calculation does not require internet connectivity
+                    </div>
+
+                </div>
+
+            </div>
+
+        </section>
+
+        <section class="analytics-grid reveal" id="analytics">
+
+            <div class="card panel">
+
+                <div class="section-title">
+
+                    <div class="section-title-left">
+
+                        <div class="section-icon">
+                            <i class="bi bi-bar-chart-line"></i>
+                        </div>
+
+                        <div>
+                            <h3>Accident Frequency</h3>
+                            <p>Monthly accident detection trend</p>
+                        </div>
+
+                    </div>
+
+                    <div class="section-tag">12 MONTHS</div>
+
+                </div>
+
+                <div class="chart-box">
+                    <canvas id="accidentChart"></canvas>
+                </div>
+
+            </div>
+
+            <div class="card panel">
+
+                <div class="section-title">
+
+                    <div class="section-title-left">
+
+                        <div class="section-icon" style="color:var(--purple);background:rgba(167,121,255,.08)">
+                            <i class="bi bi-pie-chart"></i>
+                        </div>
+
+                        <div>
+                            <h3>Accident Severity</h3>
+                            <p>Distribution by risk level</p>
+                        </div>
+
+                    </div>
+
+                    <div class="section-tag">LIVE</div>
+
+                </div>
+
+                <div class="chart-box small">
+                    <canvas id="severityChart"></canvas>
+                </div>
+
+            </div>
+
+        </section>
+
+        <section class="analytics-grid reveal">
+
+            <div class="card panel">
+
+                <div class="section-title">
+
+                    <div class="section-title-left">
+
+                        <div class="section-icon">
+                            <i class="bi bi-bullseye"></i>
+                        </div>
+
+                        <div>
+                            <h3>Detection Accuracy</h3>
+                            <p>AI classification performance</p>
+                        </div>
+
+                    </div>
+
+                    <div class="section-tag">AI MODEL</div>
+
+                </div>
+
+                <div class="chart-box small">
+                    <canvas id="accuracyChart"></canvas>
+                </div>
+
+            </div>
+
+            <div class="card panel">
+
+                <div class="section-title">
+
+                    <div class="section-title-left">
+
+                        <div class="section-icon" style="color:var(--green);background:rgba(38,230,162,.08)">
+                            <i class="bi bi-activity"></i>
+                        </div>
+
+                        <div>
+                            <h3>Sensor Activity</h3>
+                            <p>Real-time sensor utilization</p>
+                        </div>
+
+                    </div>
+
+                    <div class="section-tag">REAL TIME</div>
+
+                </div>
+
+                <div class="chart-box small">
+                    <canvas id="sensorChart"></canvas>
+                </div>
+
+            </div>
+
+        </section>
+
+        <section class="card panel map-panel reveal" id="map-section">
+
+            <div class="section-title">
+
+                <div class="section-title-left">
+
+                    <div class="section-icon">
+                        <i class="bi bi-map"></i>
+                    </div>
+
+                    <div>
+                        <h3>Live GPS Intelligence Map</h3>
+                        <p>Vehicle, accident and emergency locations</p>
+                    </div>
+
+                </div>
+
+                <div class="map-toolbar">
+
+                    <button class="map-filter active" onclick="toggleMapLayer(this,'vehicle')">
+                        <i class="bi bi-car-front"></i>
+                        Vehicle
+                    </button>
+
+                    <button class="map-filter active" onclick="toggleMapLayer(this,'accident')">
+                        <i class="bi bi-exclamation-triangle"></i>
+                        Accidents
+                    </button>
+
+                    <button class="map-filter active" onclick="toggleMapLayer(this,'emergency')">
+                        <i class="bi bi-hospital"></i>
+                        Emergency
+                    </button>
+
+                </div>
+
+            </div>
+
+            <div id="map"></div>
+
+        </section>
+
+        <section class="card panel reveal" id="sensors">
+
+            <div class="section-title">
+
+                <div class="section-title-left">
+
+                    <div class="section-icon">
+                        <i class="bi bi-cpu"></i>
+                    </div>
+
+                    <div>
+                        <h3>Sensor Network</h3>
+                        <p>Connected roadside and vehicle intelligence devices</p>
+                    </div>
+
+                </div>
+
+                <div class="section-tag">
+                    <span id="connectedSensorCount">7</span> / 7 CONNECTED
+                </div>
+
+            </div>
+
+            <div class="sensor-status-grid">
+
+                <div class="sensor-card">
+                    <div class="sensor-icon"><i class="bi bi-arrows-move"></i></div>
+                    <h4>Accelerometer</h4>
+                    <span class="sensor-state">CONNECTED</span>
+                </div>
+
+                <div class="sensor-card">
+                    <div class="sensor-icon"><i class="bi bi-arrow-repeat"></i></div>
+                    <h4>Gyroscope</h4>
+                    <span class="sensor-state">CONNECTED</span>
+                </div>
+
+                <div class="sensor-card">
+                    <div class="sensor-icon"><i class="bi bi-geo-alt"></i></div>
+                    <h4>GPS</h4>
+                    <span class="sensor-state">CONNECTED</span>
+                </div>
+
+                <div class="sensor-card">
+                    <div class="sensor-icon"><i class="bi bi-thermometer-half"></i></div>
+                    <h4>Temperature</h4>
+                    <span class="sensor-state">CONNECTED</span>
+                </div>
+
+                <div class="sensor-card">
+                    <div class="sensor-icon"><i class="bi bi-speedometer"></i></div>
+                    <h4>Pressure</h4>
+                    <span class="sensor-state">CONNECTED</span>
+                </div>
+
+                <div class="sensor-card">
+                    <div class="sensor-icon"><i class="bi bi-camera-video"></i></div>
+                    <h4>Camera</h4>
+                    <span class="sensor-state">CONNECTED</span>
+                </div>
+
+                <div class="sensor-card">
+                    <div class="sensor-icon"><i class="bi bi-broadcast"></i></div>
+                    <h4>IoT Module</h4>
+                    <span class="sensor-state">CONNECTED</span>
+                </div>
+
+            </div>
+
+        </section>
+
+        <section class="card panel table-panel reveal" id="reports">
+
+            <div class="section-title">
+
+                <div class="section-title-left">
+
+                    <div class="section-icon">
+                        <i class="bi bi-file-earmark-bar-graph"></i>
+                    </div>
+
+                    <div>
+                        <h3>Accident Reports</h3>
+                        <p>Historical accident detection records</p>
+                    </div>
+
+                </div>
+
+                <div class="table-tools">
+
+                    <div class="table-search">
+                        <i class="bi bi-search"></i>
+                        <input
+                                type="text"
+                                id="tableSearch"
+                                placeholder="Search reports...">
+                    </div>
+
+                    <select class="filter-select" id="severityFilter">
+                        <option value="ALL">All Severity</option>
+                        <option value="CRITICAL">Critical</option>
+                        <option value="HIGH">High</option>
+                        <option value="MEDIUM">Medium</option>
+                        <option value="LOW">Low</option>
+                    </select>
+
+                    <select class="filter-select" id="statusFilter">
+                        <option value="ALL">All Status</option>
+                        <option value="RESOLVED">Resolved</option>
+                        <option value="PENDING">Pending</option>
+                    </select>
+
+                </div>
+
+            </div>
+
+            <div class="table-wrapper">
+
+                <table>
+
+                    <thead>
+
+                    <tr>
+                        <th>Accident ID</th>
+                        <th>Date & Time</th>
+                        <th>Location</th>
+                        <th>Vehicle ID</th>
+                        <th>Severity</th>
+                        <th>Confidence</th>
+                        <th>Emergency</th>
+                        <th>Action</th>
+                    </tr>
+
+                    </thead>
+
+                    <tbody id="accidentTable"></tbody>
+
+                </table>
+
+            </div>
+
+        </section>
+
+        <section class="card panel reveal" id="technology">
+
+            <div class="section-title">
+
+                <div class="section-title-left">
+
+                    <div class="section-icon">
+                        <i class="bi bi-stack"></i>
+                    </div>
+
+                    <div>
+                        <h3>Technology Stack</h3>
+                        <p>Integrated technologies powering the platform</p>
+                    </div>
+
+                </div>
+
+                <div class="section-tag">SYSTEM ARCHITECTURE</div>
+
+            </div>
+
+            <div class="technology-grid">
+
+                <div class="tech">
+                    <i class="bi bi-cup-hot"></i>
+                    <span>Java</span>
+                </div>
+
+                <div class="tech">
+                    <i class="bi bi-box"></i>
+                    <span>Spring Boot</span>
+                </div>
+
+                <div class="tech">
+                    <i class="bi bi-filetype-html"></i>
+                    <span>HTML5</span>
+                </div>
+
+                <div class="tech">
+                    <i class="bi bi-filetype-css"></i>
+                    <span>CSS3</span>
+                </div>
+
+                <div class="tech">
+                    <i class="bi bi-filetype-js"></i>
+                    <span>JavaScript</span>
+                </div>
+
+                <div class="tech">
+                    <i class="bi bi-braces"></i>
+                    <span>REST API</span>
+                </div>
+
+                <div class="tech">
+                    <i class="bi bi-database"></i>
+                    <span>MySQL</span>
+                </div>
+
+                <div class="tech">
+                    <i class="bi bi-stars"></i>
+                    <span>AI / ML</span>
+                </div>
+
+                <div class="tech">
+                    <i class="bi bi-cpu"></i>
+                    <span>IoT Sensors</span>
+                </div>
+
+            </div>
+
+        </section>
+
+        <footer>
+
+            <div class="footer-main">
+
+                <div class="footer-brand">
+
+                    <h3>
+                        <i class="bi bi-shield-fill-check" style="color:var(--cyan)"></i>
+                        RoadSafe AI
+                    </h3>
+
+                    <p>
+                        Intelligent technology for safer roads.
+                        An integrated AI, IoT and emergency response
+                        platform designed for real-time accident detection.
+                    </p>
+
+                </div>
+
+                <div class="footer-column">
+
+                    <h4>QUICK LINKS</h4>
+
+                    <a href="#dashboard">Dashboard</a>
+                    <a href="#monitoring">Live Monitoring</a>
+                    <a href="#reports">Accident Reports</a>
+                    <a href="#analytics">Analytics</a>
+
+                </div>
+
+                <div class="footer-column">
+
+                    <h4>SYSTEM</h4>
+
+                    <a href="#sensors">Sensors</a>
+                    <a href="#map-section">GPS Map</a>
+                    <a href="#technology">Technology</a>
+                    <a href="#">Documentation</a>
+
+                </div>
+
+                <div class="footer-column">
+
+                    <h4>CONNECT</h4>
+
+                    <a href="#">
+                        <i class="bi bi-github"></i>
+                        GitHub
+                    </a>
+
+                    <a href="#">
+                        <i class="bi bi-envelope"></i>
+                        Contact
+                    </a>
+
+                    <a href="#">
+                        <i class="bi bi-linkedin"></i>
+                        Project
+                    </a>
+
+                </div>
+
+            </div>
+
+            <div class="footer-bottom">
+
+                <span>
+                    © 2026 Accident Detection System. All rights reserved.
+                </span>
+
+                <span>
+                    Built for intelligent road safety
+                </span>
+
+            </div>
+
+        </footer>
+
+    </div>
+
+</main>
+
+<div class="toast-container" id="toastContainer"></div>
+
+<div class="modal-overlay" id="accidentModal">
+
+    <div class="modal">
+
+        <div class="modal-header">
+
+            <h3>
+                <i class="bi bi-exclamation-triangle" style="color:var(--red)"></i>
+                Accident Details
+            </h3>
+
+            <button class="modal-close" onclick="closeAccidentModal()">
+                <i class="bi bi-x-lg"></i>
+            </button>
+
+        </div>
+
+        <div class="modal-body">
+
+            <div class="modal-grid" id="modalContent"></div>
+
+            <div style="display:flex;gap:8px;margin-top:15px">
+
+                <button class="btn btn-primary" onclick="sendEmergencyAlert()">
+                    <i class="bi bi-broadcast"></i>
+                    Send Alert
+                </button>
+
+                <button class="btn" onclick="openMap()">
+                    <i class="bi bi-geo-alt"></i>
+                    Open GPS
+                </button>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+<script>
+
+    const sampleAccidents = [
+        {
+            id: "ACC-2026-001",
+            date: "28 Sep 2026, 10:42",
+            location: "11.0168, 76.9558",
+            vehicle: "VH-2048",
+            severity: "CRITICAL",
+            confidence: "98.4%",
+            status: "PENDING"
+        },
+        {
+            id: "ACC-2026-002",
+            date: "28 Sep 2026, 08:17",
+            location: "11.0251, 76.9522",
+            vehicle: "VH-1984",
+            severity: "HIGH",
+            confidence: "96.8%",
+            status: "RESOLVED"
+        },
+        {
+            id: "ACC-2026-003",
+            date: "27 Sep 2026, 21:31",
+            location: "11.0092, 76.9612",
+            vehicle: "VH-1842",
+            severity: "MEDIUM",
+            confidence: "94.2%",
+            status: "RESOLVED"
+        },
+        {
+            id: "ACC-2026-004",
+            date: "27 Sep 2026, 17:05",
+            location: "11.0312, 76.9476",
+            vehicle: "VH-1761",
+            severity: "LOW",
+            confidence: "91.7%",
+            status: "RESOLVED"
+        },
+        {
+            id: "ACC-2026-005",
+            date: "26 Sep 2026, 14:22",
+            location: "11.0144, 76.9683",
+            vehicle: "VH-1653",
+            severity: "HIGH",
+            confidence: "97.1%",
+            status: "PENDING"
+        }
+    ];
+
+    let map;
+    let vehicleMarker;
+    let accidentMarkers = [];
+    let emergencyMarkers = [];
+    let charts = {};
+
+    let currentPowerData = null;
+    let currentAccidents = [];
+
+
+    document.addEventListener("DOMContentLoaded", () => {
+
+        setTimeout(() => {
+            document.getElementById("loader").classList.add("hidden");
+        }, 900);
+
+        initializeDashboard();
+        initializeCharts();
+        initializeMap();
+        initializeInteractions();
+        loadRealAccidents();
+        loadPowerData();
+        loadTrafficData();
+        loadRouteData();
+
+        setInterval(loadPowerData, 5000);
+        setInterval(loadRealAccidents, 10000);
+        setInterval(loadTrafficData, 5000);
+        setInterval(loadRouteData, 10000);
+
+    });
+
+
+    function initializeDashboard() {
+
+        animateCounters();
+
+        document.querySelectorAll(".reveal").forEach(element => {
+            revealObserver.observe(element);
+        });
+
+        updateEmergencyTime();
+
+        setInterval(updateEmergencyTime, 1000);
+
+    }
+
+
+    const revealObserver =
+        new IntersectionObserver(
+            entries => {
+
+                entries.forEach(entry => {
+
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add("visible");
+                    }
+
+                });
+
+            },
+            {
+                threshold: 0.12
+            }
+        );
+
+
+    function animateCounters() {
+
+        document.querySelectorAll(".counter").forEach(counter => {
+
+            const target =
+                Number(counter.dataset.target);
+
+            let current = 0;
+
+            const duration = 1000;
+
+            const stepTime =
+                Math.max(10, duration / target);
+
+            const timer =
+                setInterval(() => {
+
+                    current += Math.ceil(target / 40);
+
+                    if (current >= target) {
+
+                        current = target;
+                        clearInterval(timer);
+
+                    }
+
+                    counter.textContent =
+                        current.toLocaleString();
+
+                }, stepTime);
+
+        });
+
+    }
+
+
+    function initializeInteractions() {
+
+        const mobileMenu =
+            document.getElementById("mobileMenu");
+
+        const sidebar =
+            document.getElementById("sidebar");
+
+        const overlay =
+            document.getElementById("mobileOverlay");
+
+        mobileMenu.addEventListener("click", () => {
+
+            sidebar.classList.toggle("open");
+            overlay.classList.toggle("show");
+
+        });
+
+        overlay.addEventListener("click", () => {
+
+            sidebar.classList.remove("open");
+            overlay.classList.remove("show");
+
+        });
+
+
+        document.querySelectorAll(".nav-link").forEach(link => {
+
+            link.addEventListener("click", () => {
+
+                document
+                    .querySelectorAll(".nav-link")
+                    .forEach(item => item.classList.remove("active"));
+
+                link.classList.add("active");
+
+                sidebar.classList.remove("open");
+                overlay.classList.remove("show");
+
+            });
+
+        });
+
+
+        const profileButton =
+            document.getElementById("profileButton");
+
+        const profileDropdown =
+            document.getElementById("profileDropdown");
+
+        profileButton.addEventListener("click", event => {
+
+            event.stopPropagation();
+
+            profileDropdown.classList.toggle("show");
+
+            document
+                .getElementById("notificationPanel")
+                .classList.remove("show");
+
+        });
+
+
+        const notificationButton =
+            document.getElementById("notificationButton");
+
+        const notificationPanel =
+            document.getElementById("notificationPanel");
+
+        notificationButton.addEventListener("click", event => {
+
+            event.stopPropagation();
+
+            notificationPanel.classList.toggle("show");
+
+            profileDropdown.classList.remove("show");
+
+        });
+
+
+        document.addEventListener("click", () => {
+
+            profileDropdown.classList.remove("show");
+            notificationPanel.classList.remove("show");
+
+        });
+
+
+        document
+            .getElementById("themeToggle")
+            .addEventListener("click", toggleTheme);
+
+
+        document
+            .getElementById("tableSearch")
+            .addEventListener("input", filterTable);
+
+        document
+            .getElementById("severityFilter")
+            .addEventListener("change", filterTable);
+
+        document
+            .getElementById("statusFilter")
+            .addEventListener("change", filterTable);
+
+
+        document
+            .getElementById("globalSearch")
+            .addEventListener("keydown", event => {
+
+                if (event.key === "Enter") {
+
+                    const value =
+                        event.target.value.trim();
+
+                    if (value) {
+
+                        showToast(
+                            `Searching system for "${value}"`,
+                            "Global Search"
+                        );
+
+                    }
+
+                }
+
+            });
+
+    }
+
+
+    function toggleTheme() {
+
+        document.body.classList.toggle("light");
+
+        const icon =
+            document.querySelector("#themeToggle i");
+
+        if (document.body.classList.contains("light")) {
+
+            icon.className =
+                "bi bi-sun";
+
+            localStorage.setItem("theme", "light");
+
+        } else {
+
+            icon.className =
+                "bi bi-moon-stars";
+
+            localStorage.setItem("theme", "dark");
+
+        }
+
+    }
+
+
+    if (localStorage.getItem("theme") === "light") {
+
+        document.body.classList.add("light");
+
+        const themeIcon =
+            document.querySelector("#themeToggle i");
+
+        if (themeIcon) {
+            themeIcon.className = "bi bi-sun";
+        }
+
+    }
+
+
+    function initializeCharts() {
+
+        const chartText =
+            getComputedStyle(document.body)
+                .getPropertyValue("--muted");
+
+        const gridColor =
+            "rgba(120,180,255,0.08)";
+
+
+        const accidentContext =
+            document
+                .getElementById("accidentChart")
+                .getContext("2d");
+
+        const gradient =
+            accidentContext.createLinearGradient(
+                0,
+                0,
+                0,
+                280
+            );
+
+        gradient.addColorStop(
+            0,
+            "rgba(39,217,255,0.30)"
+        );
+
+        gradient.addColorStop(
+            1,
+            "rgba(39,217,255,0)"
+        );
+
+
+        charts.accident =
+            new Chart(accidentContext, {
+
+                type: "line",
+
+                data: {
+
+                    labels: [
+                        "Oct",
+                        "Nov",
+                        "Dec",
+                        "Jan",
+                        "Feb",
+                        "Mar",
+                        "Apr",
+                        "May",
+                        "Jun",
+                        "Jul",
+                        "Aug",
+                        "Sep"
+                    ],
+
+                    datasets: [{
+
+                        label: "Accidents",
+
+                        data: [
+                            7,
+                            9,
+                            11,
+                            8,
+                            14,
+                            12,
+                            16,
+                            13,
+                            19,
+                            15,
+                            18,
+                            21
+                        ],
+
+                        fill: true,
+
+                        backgroundColor: gradient,
+
+                        borderColor: "#27d9ff",
+
+                        borderWidth: 2,
+
+                        tension: 0.4,
+
+                        pointRadius: 3,
+
+                        pointBackgroundColor: "#27d9ff"
+
+                    }]
+
+                },
+
+                options: {
+
+                    responsive: true,
+
+                    maintainAspectRatio: false,
+
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+
+                    scales: {
+
+                        x: {
+                            grid: {
+                                display: false
+                            },
+                            ticks: {
+                                color: chartText,
+                                font: {
+                                    size: 8
+                                }
+                            }
+                        },
+
+                        y: {
+                            beginAtZero: true,
+                            grid: {
+                                color: gridColor
+                            },
+                            ticks: {
+                                color: chartText,
+                                font: {
+                                    size: 8
+                                }
+                            }
+                        }
+
+                    }
+
+                }
+
+            });
+
+
+        charts.severity =
+            new Chart(
+                document
+                    .getElementById("severityChart"),
+                {
+
+                    type: "doughnut",
+
+                    data: {
+
+                        labels: [
+                            "Critical",
+                            "High",
+                            "Medium",
+                            "Low"
+                        ],
+
+                        datasets: [{
+
+                            data: [
+                                12,
+                                27,
+                                39,
+                                22
+                            ],
+
+                            backgroundColor: [
+                                "#ff4f6d",
+                                "#ff8b4d",
+                                "#ffc857",
+                                "#26e6a2"
+                            ],
+
+                            borderWidth: 0,
+
+                            hoverOffset: 7
+
+                        }]
+
+                    },
+
+                    options: {
+
+                        responsive: true,
+
+                        maintainAspectRatio: false,
+
+                        cutout: "72%",
+
+                        plugins: {
+
+                            legend: {
+
+                                position: "bottom",
+
+                                labels: {
+                                    color: chartText,
+                                    boxWidth: 8,
+                                    padding: 12,
+                                    font: {
+                                        size: 8
+                                    }
+                                }
+
+                            }
+
+                        }
+
+                    }
+
+                }
+            );
+
+
+        charts.accuracy =
+            new Chart(
+                document
+                    .getElementById("accuracyChart"),
+                {
+
+                    type: "line",
+
+                    data: {
+
+                        labels: [
+                            "Week 1",
+                            "Week 2",
+                            "Week 3",
+                            "Week 4",
+                            "Week 5",
+                            "Week 6"
+                        ],
+
+                        datasets: [{
+
+                            label: "Accuracy",
+
+                            data: [
+                                92.1,
+                                93.8,
+                                94.4,
+                                95.7,
+                                96.1,
+                                96.8
+                            ],
+
+                            borderColor: "#a779ff",
+
+                            backgroundColor:
+                                "rgba(167,121,255,0.08)",
+
+                            fill: true,
+
+                            tension: 0.4,
+
+                            pointRadius: 3,
+
+                            pointBackgroundColor:
+                                "#a779ff"
+
+                        }]
+
+                    },
+
+                    options: {
+
+                        responsive: true,
+
+                        maintainAspectRatio: false,
+
+                        plugins: {
+                            legend: {
+                                display: false
+                            }
+                        },
+
+                        scales: {
+
+                            x: {
+                                grid: {
+                                    display: false
+                                },
+                                ticks: {
+                                    color: chartText,
+                                    font: {
+                                        size: 8
+                                    }
+                                }
+                            },
+
+                            y: {
+                                min: 85,
+                                max: 100,
+                                grid: {
+                                    color: gridColor
+                                },
+                                ticks: {
+                                    color: chartText,
+                                    font: {
+                                        size: 8
+                                    }
+                                }
+                            }
+
+                        }
+
+                    }
+
+                }
+            );
+
+
+        charts.sensor =
+            new Chart(
+                document
+                    .getElementById("sensorChart"),
+                {
+
+                    type: "bar",
+
+                    data: {
+
+                        labels: [
+                            "Accel",
+                            "Gyro",
+                            "GPS",
+                            "Temp",
+                            "Pressure",
+                            "Camera",
+                            "IoT"
+                        ],
+
+                        datasets: [{
+
+                            data: [
+                                94,
+                                88,
+                                97,
+                                76,
+                                71,
+                                91,
+                                98
+                            ],
+
+                            backgroundColor: [
+                                "#27d9ff",
+                                "#4285ff",
+                                "#26e6a2",
+                                "#ffc857",
+                                "#ff8b4d",
+                                "#a779ff",
+                                "#27d9ff"
+                            ],
+
+                            borderRadius: 5
+
+                        }]
+
+                    },
+
+                    options: {
+
+                        responsive: true,
+
+                        maintainAspectRatio: false,
+
+                        plugins: {
+                            legend: {
+                                display: false
+                            }
+                        },
+
+                        scales: {
+
+                            x: {
+                                grid: {
+                                    display: false
+                                },
+                                ticks: {
+                                    color: chartText,
+                                    font: {
+                                        size: 7
+                                    }
+                                }
+                            },
+
+                            y: {
+                                beginAtZero: true,
+                                max: 100,
+                                grid: {
+                                    color: gridColor
+                                },
+                                ticks: {
+                                    color: chartText,
+                                    font: {
+                                        size: 8
+                                    }
+                                }
+                            }
+
+                        }
+
+                    }
+
+                }
+            );
+
+    }
+
+
+    function initializeMap() {
+
+        map =
+            L.map("map", {
+                zoomControl: true
+            }).setView(
+                [11.0168, 76.9558],
+                14
+            );
+
+
+        L.tileLayer(
+            "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+            {
+                maxZoom: 19,
+                attribution: "&copy; OpenStreetMap contributors"
+            }
+        ).addTo(map);
+
+
+        const vehicleIcon =
+            L.divIcon({
+
+                className: "",
+
+                html: `
+                    <div style="
+                        width:34px;
+                        height:34px;
+                        border-radius:50%;
+                        display:flex;
+                        align-items:center;
+                        justify-content:center;
+                        color:white;
+                        background:linear-gradient(135deg,#27d9ff,#4285ff);
+                        box-shadow:0 0 0 7px rgba(39,217,255,.10),0 0 25px rgba(39,217,255,.55);
+                        font-size:15px;">
+                        <i class="bi bi-car-front-fill"></i>
+                    </div>
+                `,
+
+                iconSize: [34,34],
+                iconAnchor: [17,17]
+
+            });
+
+
+        vehicleMarker =
+            L.marker(
+                [11.0168, 76.9558],
+                {
+                    icon: vehicleIcon
+                }
+            )
+                .addTo(map)
+                .bindPopup(
+                    "<strong>Live Vehicle</strong><br>VH-2048<br>Speed: 64 km/h"
+                );
+
+
+        sampleAccidents.forEach(
+            (accident, index) => {
+
+                const parts =
+                    accident.location.split(",");
+
+                const lat =
+                    Number(parts[0]);
+
+                const lng =
+                    Number(parts[1]);
+
+                const accidentIcon =
+                    L.divIcon({
+
+                        className: "",
+
+                        html: `
+                            <div style="
+                                width:25px;
+                                height:25px;
+                                border-radius:50%;
+                                display:flex;
+                                align-items:center;
+                                justify-content:center;
+                                color:white;
+                                background:#ff4f6d;
+                                box-shadow:0 0 16px rgba(255,79,109,.55);
+                                font-size:11px;">
+                                <i class="bi bi-exclamation"></i>
+                            </div>
+                        `,
+
+                        iconSize: [25,25],
+                        iconAnchor: [12,12]
+
+                    });
+
+
+                const marker =
+                    L.marker(
+                        [lat, lng],
+                        {
+                            icon: accidentIcon
+                        }
+                    )
+                        .addTo(map)
+                        .bindPopup(
+                            `
+                        <strong>${accident.id}</strong>
+                        <br>
+                        Severity: ${accident.severity}
+                        <br>
+                        Vehicle: ${accident.vehicle}
+                        `
+                        );
+
+                accidentMarkers.push(marker);
+
+            }
+        );
+
+
+        const hospitalIcon =
+            L.divIcon({
+
+                className: "",
+
+                html: `
+                    <div style="
+                        width:27px;
+                        height:27px;
+                        border-radius:50%;
+                        display:flex;
+                        align-items:center;
+                        justify-content:center;
+                        color:white;
+                        background:#26e6a2;
+                        box-shadow:0 0 18px rgba(38,230,162,.55);
+                        font-size:12px;">
+                        <i class="bi bi-hospital"></i>
+                    </div>
+                `,
+
+                iconSize: [27,27],
+                iconAnchor: [13,13]
+
+            });
+
+
+        const hospital =
+            L.marker(
+                [11.0350, 76.9700],
+                {
+                    icon: hospitalIcon
+                }
+            )
+                .addTo(map)
+                .bindPopup(
+                    "<strong>Emergency Hospital</strong><br>Response destination"
+                );
+
+        emergencyMarkers.push(hospital);
+
+    }
+
+
+    function toggleMapLayer(button, layer) {
+
+        button.classList.toggle("active");
+
+        const active =
+            button.classList.contains("active");
+
+        if (layer === "vehicle" && vehicleMarker) {
+
+            if (active) {
+                vehicleMarker.addTo(map);
+            } else {
+                map.removeLayer(vehicleMarker);
+            }
+
+        }
+
+        if (layer === "accident") {
+
+            accidentMarkers.forEach(marker => {
+
+                if (active) {
+                    marker.addTo(map);
+                } else {
+                    map.removeLayer(marker);
+                }
+
+            });
+
+        }
+
+        if (layer === "emergency") {
+
+            emergencyMarkers.forEach(marker => {
+
+                if (active) {
+                    marker.addTo(map);
+                } else {
+                    map.removeLayer(marker);
+                }
+
+            });
+
+        }
+
+    }
+
+
+    async function loadRealAccidents() {
+
+        try {
+
+            const response =
+                await fetch("/api/accidents");
+
+            if (!response.ok) {
+                throw new Error();
+            }
+
+            const data =
+                await response.json();
+
+            currentAccidents = data;
+
+            if (Array.isArray(data) && data.length > 0) {
+
+                renderBackendAccidents(data);
+
+                document.getElementById("sidebarApi").textContent =
+                    "CONNECTED";
+
+            } else {
+
+                renderTable(sampleAccidents);
+
+            }
+
+        } catch {
+
+            currentAccidents = [];
+
+            renderTable(sampleAccidents);
+
+            document.getElementById("sidebarApi").textContent =
+                "DEMO MODE";
+
+        }
+
+    }
+
+    function renderTable(data) {
+
+        const table =
+            document.getElementById("accidentTable");
+
+        table.innerHTML = "";
+
+        data.forEach(accident => {
+
+            const row =
+                document.createElement("tr");
+
+            row.dataset.severity =
+                accident.severity;
+
+            row.dataset.status =
+                accident.status;
+
+            row.innerHTML = `
+
+                <td>
+                    <span class="table-id">
+                        ${escapeHtml(accident.id)}
+                    </span>
+                </td>
+
+                <td>
+                    ${escapeHtml(accident.date)}
+                </td>
+
+                <td>
+                    <i class="bi bi-geo-alt" style="color:var(--cyan)"></i>
+                    ${escapeHtml(accident.location)}
+                </td>
+
+                <td>
+                    ${escapeHtml(accident.vehicle)}
+                </td>
+
+                <td>
+                    ${severityBadge(accident.severity)}
+                </td>
+
+                <td>
+                    <strong style="color:var(--green)">
+                        ${escapeHtml(accident.confidence)}
+                    </strong>
+                </td>
+
+                <td>
+                    ${statusBadge(accident.status)}
+                </td>
+
+                <td>
+
+                    <button
+                        class="action-btn"
+                        title="View details"
+                        onclick='openAccidentModal(${JSON.stringify(accident)})'>
+
+                        <i class="bi bi-eye"></i>
+
+                    </button>
+
+                </td>
+
+            `;
+
+            table.appendChild(row);
+
+        });
+
+        filterTable();
+
+    }
+
+
+    function severityBadge(severity) {
+
+        const value =
+            String(severity || "LOW")
+                .toUpperCase();
+
+        const classMap = {
+            CRITICAL: "badge-critical",
+            HIGH: "badge-high",
+            MEDIUM: "badge-medium",
+            LOW: "badge-low"
+        };
+
+        return `
+            <span class="badge ${classMap[value] || "badge-low"}">
+                ${escapeHtml(value)}
+            </span>
+        `;
+
+    }
+
+
+    function statusBadge(status) {
+
+        const value =
+            String(status || "PENDING")
+                .toUpperCase();
+
+        return `
+            <span class="badge ${
+            value === "RESOLVED"
+                ? "badge-resolved"
+                : "badge-pending"
+        }">
+                ${escapeHtml(value)}
+            </span>
+        `;
+
+    }
+
+
+
+
+
+
+    function filterTable() {
+
+        const search =
+            document
+                .getElementById("tableSearch")
+                .value
+                .toLowerCase();
+
+        const severity =
+            document
+                .getElementById("severityFilter")
+                .value;
+
+        const status =
+            document
+                .getElementById("statusFilter")
+                .value;
+
+
+
+
+        document
+            .querySelectorAll("#accidentTable tr")
+            .forEach(row => {
+
+                const text =
+                    row.textContent.toLowerCase();
+
+                const matchesSearch =
+                    text.includes(search);
+
+                const matchesSeverity =
+                    severity === "ALL" ||
+                    row.dataset.severity === severity;
+
+                const matchesStatus =
+                    status === "ALL" ||
+                    row.dataset.status === status;
+
+                row.style.display =
+                    matchesSearch &&
+                    matchesSeverity &&
+                    matchesStatus
+                        ? ""
+                        : "none";
+
+            });
+
+    }
+
+
+    async function loadPowerData() {
+
+        try {
+
+            const response =
+                await fetch("/api/power");
+
+            if (!response.ok) {
+                throw new Error();
+            }
+
+            const data =
+                await response.json();
+
+            if (data.message) {
+                return;
+            }
+
+            currentPowerData = data;
+
+        } catch {
+
+            currentPowerData = {
+                solarVoltage: 12.5,
+                batteryVoltage: 12.1,
+                batteryPercentage: 80,
+                charging: true,
+                solarStatus: "SOLAR_ACTIVE",
+                powerStatus: "CHARGING"
+            };
+
+        }
+
+    }
+
+
+    async function loadTrafficData() {
+
+        try {
+
+            const response =
+                await fetch("/api/traffic");
+
+            if (!response.ok) {
+                throw new Error();
+            }
+
+            const data =
+                await response.json();
+
+            updateTrafficDisplay(data);
+
+        } catch {
+
+            updateTrafficDisplay({
+                vehicleCount: 14,
+                trafficLevel: "MEDIUM"
+            });
+
+        }
+
+    }
+
+
+    function updateTrafficDisplay(data) {
+
+        const count =
+            Number(data.vehicleCount || 0);
+
+        const level =
+            String(data.trafficLevel || "UNKNOWN")
+                .toUpperCase();
+
+        const routeTraffic =
+            document.getElementById("routeTraffic");
+
+        if (routeTraffic) {
+            routeTraffic.textContent = count;
+        }
+
+    }
+
+
+    async function loadRouteData() {
+
+        try {
+
+            const response =
+                await fetch("/api/offline-routes/recommend");
+
+            if (!response.ok) {
+                throw new Error();
+            }
+
+            const data =
+                await response.json();
+
+            document.getElementById("routeName").textContent =
+                data.recommendedRoad || "ROAD 2";
+
+            document.getElementById("routeDistance").textContent =
+                Number(data.distanceKm || 0).toFixed(1) + " km";
+
+            document.getElementById("routeTraffic").textContent =
+                data.trafficCount || 0;
+
+            document.getElementById("routeScore").textContent =
+                Number(data.routeScore || 0).toFixed(2);
+
+        } catch {
+
+            document.getElementById("routeName").textContent =
+                "ROAD 2";
+
+            document.getElementById("routeDistance").textContent =
+                "6.0 km";
+
+            document.getElementById("routeTraffic").textContent =
+                "14";
+
+            document.getElementById("routeScore").textContent =
+                "8.80";
+
+        }
+
+    }
+
+
+    function updateEmergencyTime() {
+
+        document.getElementById("emergencyTime").textContent =
+            new Date().toLocaleTimeString();
+
+    }
+
+
+    function startMonitoring() {
+
+        showToast(
+            "Live sensor monitoring has been activated.",
+            "Live Monitoring"
+        );
+
+        document
+            .getElementById("monitoring")
+            .scrollIntoView({
+                behavior: "smooth"
+            });
+
+    }
+
+
+    function sendEmergencyAlert() {
+
+        showToast(
+            "Emergency alert transmitted to the response network.",
+            "Emergency Alert"
+        );
+
+        document
+            .getElementById("emergencyTitle")
+            .textContent =
+            "Emergency alert transmitted";
+
+        document
+            .getElementById("emergencyDescription")
+            .textContent =
+            "Police and hospital response channels notified.";
+
+    }
+
+
+    function openMap() {
+
+        document
+            .getElementById("map-section")
+            .scrollIntoView({
+                behavior: "smooth"
+            });
+
+        setTimeout(() => {
+
+            if (map) {
+                map.invalidateSize();
+            }
+
+        }, 500);
+
+    }
+
+
+    function openAccidentModal(accident) {
+
+        if (!accident) {
+            accident = sampleAccidents[0];
+        }
+
+        document.getElementById("modalContent").innerHTML = `
+
+            <div class="modal-field">
+                <span>ACCIDENT ID</span>
+                <strong>${escapeHtml(accident.id)}</strong>
+            </div>
+
+            <div class="modal-field">
+                <span>DATE & TIME</span>
+                <strong>${escapeHtml(accident.date)}</strong>
+            </div>
+
+            <div class="modal-field">
+                <span>LOCATION</span>
+                <strong>${escapeHtml(accident.location)}</strong>
+            </div>
+
+            <div class="modal-field">
+                <span>VEHICLE ID</span>
+                <strong>${escapeHtml(accident.vehicle)}</strong>
+            </div>
+
+            <div class="modal-field">
+                <span>SEVERITY</span>
+                <strong>${severityBadge(accident.severity)}</strong>
+            </div>
+
+            <div class="modal-field">
+                <span>AI CONFIDENCE</span>
+                <strong style="color:var(--green)">
+                    ${escapeHtml(accident.confidence)}
+                </strong>
+            </div>
+
+            <div class="modal-field">
+                <span>EMERGENCY STATUS</span>
+                <strong>${statusBadge(accident.status)}</strong>
+            </div>
+
+            <div class="modal-field">
+                <span>DETECTION MODE</span>
+                <strong>AI + SENSOR FUSION</strong>
+            </div>
+
+        `;
+
+        document
+            .getElementById("accidentModal")
+            .classList.add("show");
+
+    }
+
+
+    function closeAccidentModal() {
+
+        document
+            .getElementById("accidentModal")
+            .classList.remove("show");
+
+    }
+
+
+    document
+        .getElementById("accidentModal")
+        .addEventListener("click", event => {
+
+            if (
+                event.target.id === "accidentModal"
+            ) {
+                closeAccidentModal();
+            }
+
+        });
+
+
+    function showToast(message, title = "System") {
+
+        const container =
+            document.getElementById("toastContainer");
+
+        const toast =
+            document.createElement("div");
+
+        toast.className = "toast";
+
+        toast.innerHTML = `
+
+            <div class="toast-icon">
+                <i class="bi bi-check2-circle"></i>
+            </div>
+
+            <div>
+                <strong>${escapeHtml(title)}</strong>
+                <p>${escapeHtml(message)}</p>
+            </div>
+
+        `;
+
+        container.appendChild(toast);
+
+        setTimeout(() => {
+
+            toast.classList.add("hide");
+
+            setTimeout(
+                () => toast.remove(),
+                300
+            );
+
+        }, 3500);
+
+    }
+
+
+    function formatDate(timestamp) {
+
+        if (!timestamp) {
+            return new Date().toLocaleString();
+        }
+
+        const date =
+            new Date(timestamp);
+
+        if (Number.isNaN(date.getTime())) {
+            return String(timestamp);
+        }
+
+        return date.toLocaleString();
+
+    }
+
+
+    function escapeHtml(value) {
+
+        return String(value ?? "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#039;");
+
+    }
+
+
+    setInterval(() => {
+
+        const speed =
+            58 + Math.random() * 12;
+
+        const acceleration =
+            1.8 + Math.random() * 1.1;
+
+        const impact =
+            5.8 + Math.random() * 1.8;
+
+        const gyro =
+            11 + Math.random() * 7;
+
+        const temperature =
+            30 + Math.random() * 5;
+
+        document.getElementById("speedValue").textContent =
+            speed.toFixed(0);
+
+        document.getElementById("accelerationValue").textContent =
+            acceleration.toFixed(1);
+
+        document.getElementById("impactValue").textContent =
+            impact.toFixed(1);
+
+        document.getElementById("gyroValue").textContent =
+            gyro.toFixed(1);
+
+        document.getElementById("temperatureValue").textContent =
+            temperature.toFixed(0);
+
+    }, 3000);
+
+
+    window.addEventListener("resize", () => {
+
+        if (map) {
+            map.invalidateSize();
+        }
+
+    });
+    async function loadLiveAccidents() {
+        try {
+            const response = await fetch('/api/accidents');
+
+            if (!response.ok) {
+                throw new Error('Failed to load accidents');
+            }
+
+            const accidents = await response.json();
+
+            console.log("Live accident data:", accidents);
+
+        } catch (error) {
+            console.error("Accident API error:", error);
+        }
+    }
+
+    loadLiveAccidents();
+    async function loadDashboardStats() {
+        try {
+            const response = await fetch('/api/accidents');
+
+            if (!response.ok) {
+                throw new Error('Failed to load accident data');
+            }
+
+            const accidents = await response.json();
+
+            const totalAccidents = accidents.length;
+
+            const today = new Date().toISOString().split('T')[0];
+
+            const detectedToday = accidents.filter(accident => {
+                if (!accident.timestamp) {
+                    return false;
+                }
+
+                return accident.timestamp.startsWith(today);
+            }).length;
+
+            const totalAccidentElement =
+                document.querySelector('.stat-card .stat-value.counter');
+
+            if (totalAccidentElement) {
+                totalAccidentElement.textContent = totalAccidents;
+                totalAccidentElement.setAttribute(
+                    'data-target',
+                    totalAccidents
+                );
+            }
+
+            const statCards =
+                document.querySelectorAll('.stat-card .stat-value.counter');
+
+            if (statCards.length > 1) {
+                statCards[1].textContent = detectedToday;
+                statCards[1].setAttribute(
+                    'data-target',
+                    detectedToday
+                );
+            }
+
+            console.log('Total accidents from MySQL:', totalAccidents);
+            console.log('Detected today:', detectedToday);
+
+        } catch (error) {
+            console.error('Dashboard stats error:', error);
+        }
+    }
+    loadDashboardStats();
+
+
+</script>
+
+</body>
+</html>
